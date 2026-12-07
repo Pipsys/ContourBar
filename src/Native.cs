@@ -30,12 +30,6 @@ namespace ContourBar
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct CursorPoint
-        {
-            public int X, Y;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
         internal struct AppBarData
         {
             public int Size;
@@ -45,7 +39,6 @@ namespace ContourBar
             public IntPtr Parameter;
         }
 
-        internal delegate bool WindowCallback(IntPtr window, IntPtr data);
         internal delegate void WinEventCallback(IntPtr hook, uint eventId, IntPtr window, int objectId, int childId,
             uint threadId, uint time);
 
@@ -61,9 +54,6 @@ namespace ContourBar
 
         [DllImport("user32.dll")]
         internal static extern bool SetProcessDpiAwarenessContext(IntPtr context);
-
-        [DllImport("user32.dll")]
-        internal static extern bool EnumWindows(WindowCallback callback, IntPtr data);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         internal static extern int GetClassName(IntPtr window, StringBuilder name, int capacity);
@@ -84,7 +74,7 @@ namespace ContourBar
         private static extern IntPtr GetForegroundWindow();
 
         [DllImport("user32.dll")]
-        private static extern bool GetCursorPos(out CursorPoint point);
+        internal static extern bool GetCursorPos(out Point point);
 
         [DllImport("user32.dll")]
         internal static extern bool GetWindowRect(IntPtr window, out Rect bounds);
@@ -153,8 +143,8 @@ namespace ContourBar
 
         internal static bool IsPointerInside(Rectangle bounds)
         {
-            CursorPoint point;
-            return GetCursorPos(out point) && bounds.Contains(point.X, point.Y);
+            Point point;
+            return GetCursorPos(out point) && bounds.Contains(point);
         }
     }
 }

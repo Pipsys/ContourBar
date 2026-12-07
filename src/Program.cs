@@ -76,6 +76,12 @@ namespace ContourBar
             using (var dialog = new WelcomeForm())
             using (var timer = new System.Windows.Forms.Timer { Interval = 150 })
             {
+                dialog.Shown += (sender, args) =>
+                {
+                    // A hidden startup can suppress the first native ShowWindow call.
+                    if (!Native.IsWindowVisible(dialog.Handle))
+                        Native.ShowWindow(dialog.Handle, 5); // SW_SHOW
+                };
                 timer.Tick += (sender, args) =>
                 {
                     if (stop.WaitOne(0))
@@ -113,15 +119,14 @@ namespace ContourBar
     internal sealed class TrayContext : ApplicationContext
     {
         private const int FastRefreshMs = 150;
-        private const int IdleRefreshMs = 1500;
-        private const int EventBurstMs = 650;
+        private const int IdleRefreshMs = 1000;
+        private const int EventBurstMs = 1050;
         private readonly EventWaitHandle stop;
         private readonly EventWaitHandle show;
         private readonly AutoResetEvent refresh = new AutoResetEvent(false);
         private readonly System.Windows.Forms.Timer requestTimer;
         private readonly System.Windows.Forms.Timer saveTimer;
         private readonly TrayMenu menu;
-        private readonly ToolStripMenuItem toggle;
         private readonly NotifyIcon icon;
         private readonly Thread worker;
         private readonly Native.WinEventCallback windowChanged;
@@ -147,9 +152,7 @@ namespace ContourBar
             this.stop = stop;
             this.show = show;
             this.log = log;
-            menu = new TrayMenu(ShowSettings, ExitThread);
-            toggle = menu.Appearance;
-            toggle.CheckedChanged += (sender, args) => SetEnabled(toggle.Checked);
+            menu = new TrayMenu(ShowSettings, ExitThread, SetEnabled);
             icon = new NotifyIcon
             {
                 Icon = Program.AppIcon,
@@ -203,7 +206,11 @@ namespace ContourBar
                 if (Program.ShowWelcome(stop, show, settings))
                     ShowSettingsAfterWelcome();
             }
-            finally { showingWelcome = false; }
+            finally
+            {
+                showingWelcome = false;
+                refresh.Set();
+            }
         }
 
         internal void ShowSettingsAfterWelcome()
@@ -216,8 +223,10 @@ namespace ContourBar
                 {
                     SaveSettings();
                     settings = null;
+                    refresh.Set();
                 };
                 settings.Show();
+                refresh.Set();
                 displayedBackdropStatus = TextId.None;
                 UpdateBackdropStatus();
             }
@@ -287,7 +296,7 @@ namespace ContourBar
             if (enabled == value)
                 return;
             enabled = value;
-            toggle.Checked = value;
+            menu.SetAppearance(value);
             if (settings != null)
                 settings.UpdateSettings(radius, height, backdrop, enabled, standardShape);
             refresh.Set();
@@ -330,9 +339,12 @@ namespace ContourBar
                     while (!stop.WaitOne(0))
                     {
                         bool active = enabled;
-                        controller.Refresh(active, new TaskbarAppearance(radius, height, backdrop, standardShape));
-                        bool fast = !standardShape && (burst.ElapsedMilliseconds < EventBurstMs || controller.NeedsFollowUp);
-                        int delay = active ? (fast ? FastRefreshMs : IdleRefreshMs) :
+                        var appearance = new TaskbarAppearance(radius, height, backdrop, standardShape);
+                        bool inBurst = burst.ElapsedMilliseconds < EventBurstMs;
+                        controller.Refresh(active, appearance, inBurst);
+                        bool fast = !appearance.StandardShape && (inBurst || controller.NeedsFollowUp);
+                        bool watchTaskbar = active && (!appearance.StandardShape || appearance.Backdrop != TaskbarBackdrop.System);
+                        int delay = watchTaskbar ? (fast ? FastRefreshMs : IdleRefreshMs) :
                             controller.NeedsCleanup ? IdleRefreshMs : Timeout.Infinite;
                         if (WaitHandle.WaitAny(events, delay) == 1)
                             burst.Restart();

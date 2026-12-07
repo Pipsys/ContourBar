@@ -8,28 +8,52 @@ namespace ContourBar
 {
     internal sealed class TrayMenu : ContextMenuStrip
     {
-        private readonly Font menuFont = new Font("Segoe UI", 10F);
-        internal ToolStripMenuItem Appearance { get; private set; }
+        private readonly Action openSettings, exit;
+        private readonly Action<bool> setAppearance;
+        private Font menuFont;
+        private ToolStripMenuItem appearance;
+        private bool appearanceEnabled = true;
 
-        internal TrayMenu(Action openSettings, Action exit)
+        internal TrayMenu(Action openSettings, Action exit, Action<bool> setAppearance)
         {
+            this.openSettings = openSettings;
+            this.exit = exit;
+            this.setAppearance = setAppearance;
+        }
+
+        internal void SetAppearance(bool enabled)
+        {
+            appearanceEnabled = enabled;
+            if (appearance != null)
+                appearance.Checked = enabled;
+        }
+
+        private void CreateItems()
+        {
+            menuFont = new Font("Segoe UI", 10F);
             Font = menuFont;
             AutoSize = false;
             ShowCheckMargin = false;
             ShowImageMargin = false;
             Items.Add(new MenuAction(TextId.SettingsMenu, Glyph.Settings, openSettings));
-            Appearance = new MenuAction(TextId.Appearance, Glyph.Appearance, null)
+            appearance = new MenuAction(TextId.Appearance, Glyph.Appearance, null)
             {
                 CheckOnClick = true,
-                Checked = true
+                Checked = appearanceEnabled
             };
-            Items.Add(Appearance);
+            appearance.Click += (sender, args) => setAppearance(appearance.Checked);
+            Items.Add(appearance);
             Items.Add(new ToolStripSeparator());
             Items.Add(new MenuAction(TextId.Exit, Glyph.Exit, exit));
         }
 
         protected override void OnOpening(CancelEventArgs args)
         {
+            if (appearance == null)
+            {
+                CreateItems();
+                args.Cancel = false;
+            }
             SettingsTheme theme = SettingsTheme.Read();
             BackColor = theme.Canvas;
             ForeColor = theme.Text;
@@ -59,7 +83,7 @@ namespace ContourBar
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
-            if (disposing)
+            if (disposing && menuFont != null)
                 menuFont.Dispose();
         }
 

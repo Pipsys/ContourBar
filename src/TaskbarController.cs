@@ -5,7 +5,6 @@ using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows.Automation;
 
 namespace ContourBar
 {
@@ -28,10 +27,14 @@ namespace ContourBar
     internal sealed class TaskbarController : IDisposable
     {
         private readonly Dictionary<IntPtr, TaskbarRegion> taskbars = new Dictionary<IntPtr, TaskbarRegion>();
+        private readonly HashSet<IntPtr> seen = new HashSet<IntPtr>();
+        private readonly List<IntPtr> vanished = new List<IntPtr>();
         private readonly Action<string> log;
+        private readonly TaskbarLayout taskbarLayout = new TaskbarLayout();
         private readonly TaskbarBackdropEffect backdrop;
         private uint foregroundProcessId;
         private bool foregroundIsFlyout;
+        private Point previousPointer;
 
         internal TaskbarController(Action<string> log, Action<TextId> backdropStatus)
         {
@@ -53,9 +56,10 @@ namespace ContourBar
             return foregroundIsFlyout;
         }
 
-        internal void Refresh(bool active, TaskbarAppearance appearance)
+        internal void Refresh(bool active, TaskbarAppearance appearance, bool inBurst)
         {
-            bool autoHide = active && Native.AutoHideEnabled();
+            bool needsLayoutOrEffect = !appearance.StandardShape || appearance.Backdrop != TaskbarBackdrop.System;
+            bool autoHide = active && needsLayoutOrEffect && Native.AutoHideEnabled();
             if (!active || autoHide || appearance.StandardShape)
             {
                 backdrop.Update(active && !autoHide ? appearance.Backdrop : TaskbarBackdrop.System);
@@ -65,71 +69,81 @@ namespace ContourBar
                 return;
             }
 
-            var seen = new HashSet<IntPtr>();
-            var candidates = new List<KeyValuePair<IntPtr, bool>>();
-            IntPtr primary = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
-            if (primary != IntPtr.Zero)
-                candidates.Add(new KeyValuePair<IntPtr, bool>(primary, true));
-            Native.EnumWindows((window, unused) =>
-            {
-                var name = new StringBuilder(64);
-                Native.GetClassName(window, name, name.Capacity);
-                if (name.ToString() == "Shell_SecondaryTrayWnd")
-                    candidates.Add(new KeyValuePair<IntPtr, bool>(window, false));
-                return true;
-            }, IntPtr.Zero);
-
             bool shellFlyout = IsShellFlyout();
-            foreach (var candidate in candidates)
+            Point pointer;
+            bool pointerMoved = Native.GetCursorPos(out pointer) && pointer != previousPointer;
+            if (pointerMoved)
+                previousPointer = pointer;
+
+            seen.Clear();
+            IntPtr primary = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+            RefreshWindow(primary, true, shellFlyout, appearance, inBurst, pointerMoved, pointer);
+            for (IntPtr window = IntPtr.Zero; ;)
             {
-                IntPtr window = candidate.Key;
-                uint process;
-                Native.GetWindowThreadProcessId(window, out process);
-                if (process == 0)
-                    continue;
-
-                seen.Add(window);
-                TaskbarRegion region;
-                if (!taskbars.TryGetValue(window, out region) || region.ProcessId != process)
-                {
-                    if (region != null)
-                        region.Dispose();
-                    region = new TaskbarRegion(window, process, log);
-                    taskbars[window] = region;
-                }
-
-                if (!Native.IsHungAppWindow(window))
-                    Update(window, candidate.Value, shellFlyout, region, appearance);
+                window = Native.FindWindowEx(IntPtr.Zero, window, "Shell_SecondaryTrayWnd", null);
+                if (window == IntPtr.Zero || seen.Contains(window))
+                    break;
+                RefreshWindow(window, false, shellFlyout, appearance, inBurst, pointerMoved, pointer);
             }
 
-            foreach (IntPtr vanished in taskbars.Keys.Where(window => !seen.Contains(window)).ToArray())
+            vanished.Clear();
+            foreach (IntPtr window in taskbars.Keys)
+                if (!seen.Contains(window))
+                    vanished.Add(window);
+            foreach (IntPtr window in vanished)
             {
-                TaskbarRegion region = taskbars[vanished];
+                TaskbarRegion region = taskbars[window];
                 var name = new StringBuilder(64);
-                Native.GetClassName(vanished, name, name.Capacity);
+                Native.GetClassName(window, name, name.Capacity);
                 uint process;
-                Native.GetWindowThreadProcessId(vanished, out process);
+                Native.GetWindowThreadProcessId(window, out process);
                 string windowClass = name.ToString();
                 if (region.ProcessId == process &&
                     (windowClass == "Shell_TrayWnd" || windowClass == "Shell_SecondaryTrayWnd"))
                 {
-                    if (!Native.IsHungAppWindow(vanished))
-                        Update(vanished, windowClass == "Shell_TrayWnd", shellFlyout, region, appearance);
+                    if (!Native.IsHungAppWindow(window))
+                        Update(window, windowClass == "Shell_TrayWnd", shellFlyout, region, appearance, inBurst, pointerMoved, pointer);
                 }
                 else
                 {
                     region.Dispose();
-                    taskbars.Remove(vanished);
+                    taskbars.Remove(window);
                 }
             }
             if (taskbars.Count != 0)
                 backdrop.Update(appearance.Backdrop, taskbars.Values.Any(region => region.IncludesTopEdge));
         }
 
-        private void Update(IntPtr window, bool primary, bool shellFlyout, TaskbarRegion region, TaskbarAppearance appearance)
+        private void RefreshWindow(IntPtr window, bool primary, bool shellFlyout, TaskbarAppearance appearance,
+            bool inBurst, bool pointerMoved, Point pointer)
+        {
+            if (window == IntPtr.Zero)
+                return;
+
+            seen.Add(window);
+            uint process;
+            Native.GetWindowThreadProcessId(window, out process);
+            if (process == 0)
+                return;
+
+            TaskbarRegion region;
+            if (!taskbars.TryGetValue(window, out region) || region.ProcessId != process)
+            {
+                if (region != null)
+                    region.Dispose();
+                region = new TaskbarRegion(window, process, log);
+                taskbars[window] = region;
+            }
+
+            if (!Native.IsHungAppWindow(window))
+                Update(window, primary, shellFlyout, region, appearance, inBurst, pointerMoved, pointer);
+        }
+
+        private void Update(IntPtr window, bool primary, bool shellFlyout, TaskbarRegion region, TaskbarAppearance appearance,
+            bool inBurst, bool pointerMoved, Point pointer)
         {
             Native.Rect nativeBounds;
-            if ((!shellFlyout && !Native.IsWindowVisible(window)) || !Native.GetWindowRect(window, out nativeBounds))
+            if (!Native.GetWindowRect(window, out nativeBounds))
             {
                 region.Restore("window unavailable");
                 return;
@@ -144,20 +158,19 @@ namespace ContourBar
             }
 
             // When a shell flyout opens its UIA provider can stop answering on the taskbar.
-            if (shellFlyout)
+            if (shellFlyout || !Native.IsWindowVisible(window))
             {
-                region.MeasurementUnavailable(bounds, dpi, true, appearance);
+                region.MeasurementUnavailable(bounds, dpi, shellFlyout, appearance);
                 return;
             }
+
+            if (!inBurst && !(pointerMoved && bounds.Contains(pointer)) && region.TryUseCachedLayout(bounds, dpi, appearance))
+                return;
 
             Rectangle[] layout;
             try
             {
-                layout = TaskbarLayout.Measure(window, bounds, dpi, primary);
-            }
-            catch (ElementNotAvailableException)
-            {
-                layout = null;
+                layout = taskbarLayout.Measure(window, bounds, dpi, primary);
             }
             catch (COMException)
             {
@@ -184,19 +197,24 @@ namespace ContourBar
             foreach (TaskbarRegion region in taskbars.Values)
                 region.Dispose();
             taskbars.Clear();
+            taskbarLayout.Dispose();
             backdrop.Dispose();
         }
     }
 
     internal sealed class TaskbarRegion : IDisposable
     {
-        private const int MeasurementGraceMs = 1200;
+        private const int MeasurementGraceMs = 12000;
+        private const int FastMeasurementRetryMs = 650;
+        private const int BackgroundMeasurementMs = 6000;
+        private const int RegionCheckMs = 900;
         private const int ShrinkDelayMs = 360;
         private readonly IntPtr window;
         private readonly Action<string> log;
         private readonly Stopwatch missingMeasurement = new Stopwatch();
         private readonly Stopwatch shrinkDelay = new Stopwatch();
         private readonly Stopwatch regionCheck = new Stopwatch();
+        private readonly Stopwatch measured = new Stopwatch();
         private IntPtr original;
         private Rectangle[] displayed, previous, pending;
         private Rectangle previousBounds;
@@ -210,7 +228,8 @@ namespace ContourBar
         internal bool IsApplied { get { return displayed != null; } }
         internal bool NeedsFollowUp
         {
-            get { return pending != null || (missingMeasurement.IsRunning && !shellFlyoutInterruptedMeasurement); }
+            get { return pending != null || (missingMeasurement.IsRunning && !shellFlyoutInterruptedMeasurement &&
+                missingMeasurement.ElapsedMilliseconds < FastMeasurementRetryMs); }
         }
 
         internal TaskbarRegion(IntPtr window, uint process, Action<string> log)
@@ -261,7 +280,17 @@ namespace ContourBar
                 previous = layout;
                 previousBounds = bounds;
                 previousDpi = dpi;
+                measured.Restart();
             }
+        }
+
+        internal bool TryUseCachedLayout(Rectangle bounds, int dpi, TaskbarAppearance appearance)
+        {
+            if (previous == null || pending != null || missingMeasurement.IsRunning ||
+                measured.ElapsedMilliseconds >= BackgroundMeasurementMs || !SameGeometry(bounds, dpi))
+                return false;
+
+            return Apply(previous, bounds, dpi, appearance);
         }
 
         internal void MeasurementUnavailable(Rectangle bounds, int dpi, bool shellFlyout, TaskbarAppearance appearance)
@@ -305,7 +334,7 @@ namespace ContourBar
         {
             // Explorer can replace the region. Recheck periodically even if the geometry is unchanged.
             if (displayed != null && SameGeometry(bounds, dpi) && appliedRadius == appearance.CornerRadius &&
-                appliedHeight == appearance.Height && regionCheck.ElapsedMilliseconds < 1500 && displayed.SequenceEqual(layout))
+                appliedHeight == appearance.Height && regionCheck.ElapsedMilliseconds < RegionCheckMs && displayed.SequenceEqual(layout))
                 return true;
 
             IntPtr desired = Native.CreateRectRgn(0, 0, 0, 0);

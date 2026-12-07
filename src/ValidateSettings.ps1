@@ -289,7 +289,7 @@ try {
     $report.Tests.SettingsWindowOpens = $true
     $slider = Get-TrackBar $window 0 20
     $heightSlider = Get-TrackBar $window 36 48
-    $toggle = Get-Control $window 'BUTTON' @('Включить оформление', 'Enable taskbar styling')
+    $toggle = Get-Control $window 'BUTTON' @('Оформление панели задач', 'Taskbar styling')
     if ((Read-TrackBar $slider 0x400) -ne 14) { throw 'The default radius in the settings window differs from 14.' }
     if ((Read-TrackBar $heightSlider 0x400) -ne 40) { throw 'The default height in the settings window differs from 40.' }
     $report.Samples.Default = Wait-State { Read-Shape } {

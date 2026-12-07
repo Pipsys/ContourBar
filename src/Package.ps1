@@ -20,7 +20,7 @@ Copy-Item -LiteralPath $app -Destination $stage
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $stage
 Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'LICENSE') -Destination $stage
 foreach ($file in 'Build.ps1', 'Native.cs', 'Program.cs', 'SettingsForm.cs', 'UserSettings.cs', 'TaskbarController.cs', 'TaskbarLayout.cs',
-    'TaskbarBackdropEffect.cs', 'SettingsTheme.cs', 'TrayMenu.cs', 'ContourBar.ico', 'ContourBar.png',
+    'TaskbarAutomation.cs', 'TaskbarBackdropEffect.cs', 'SettingsTheme.cs', 'TrayMenu.cs', 'ContourBar.ico', 'ContourBar.png',
     'GitHub-Mark.png', 'GitHub-Mark-LICENSE.txt', 'WelcomeForm.cs', 'Welcome-Art.jpg', 'UiText.cs') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $source
 }

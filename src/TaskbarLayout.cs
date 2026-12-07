@@ -1,53 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Windows.Automation;
 
 namespace ContourBar
 {
-    internal static class TaskbarLayout
+    internal sealed class TaskbarLayout : IDisposable
     {
-        private static readonly CacheRequest Properties = CreateCacheRequest();
+        private readonly TaskbarAutomation automation = new TaskbarAutomation();
 
-        private static CacheRequest CreateCacheRequest()
+        internal Rectangle[] Measure(IntPtr window, Rectangle bounds, int dpi, bool primary)
         {
-            var request = new CacheRequest
-            {
-                AutomationElementMode = AutomationElementMode.None,
-                TreeFilter = Automation.RawViewCondition
-            };
-            request.Add(AutomationElement.AutomationIdProperty);
-            request.Add(AutomationElement.ClassNameProperty);
-            request.Add(AutomationElement.IsOffscreenProperty);
-            request.Add(AutomationElement.BoundingRectangleProperty);
-            return request;
-        }
-
-        internal static Rectangle[] Measure(IntPtr window, Rectangle bounds, int dpi, bool primary)
-        {
-            AutomationElement root = AutomationElement.FromHandle(window);
-            AutomationElementCollection controls;
-            using (Properties.Activate())
-                controls = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
-
             Rectangle applications = Rectangle.Empty;
             Rectangle notifications = Rectangle.Empty;
             Rectangle widgets = Rectangle.Empty;
             bool foundStart = false;
             bool foundFrame = false;
 
-            foreach (AutomationElement control in controls)
+            foreach (TaskbarAutomation.Control control in automation.Read(window))
             {
-                var item = control.Cached;
-                string id = item.AutomationId ?? "";
+                string id = control.Id;
                 foundFrame |= id == "TaskbarFrame";
-                if (item.IsOffscreen)
-                    continue;
-                Rectangle button = Clip(item.BoundingRectangle, bounds);
+                Rectangle button = Clip(control.Bounds, bounds);
                 if (button.IsEmpty || button.Width > bounds.Width * 0.85)
                     continue;
 
-                string type = item.ClassName ?? "";
+                string type = control.Class;
                 if (id == "WidgetsButton" || id == "WidgetButton" ||
                     type.IndexOf("WidgetsButton", StringComparison.Ordinal) >= 0)
                 {
@@ -121,24 +98,30 @@ namespace ContourBar
             return Math.Max(1, (int)Math.Round(pixels * dpi / 96.0));
         }
 
-        private static Rectangle Clip(System.Windows.Rect element, Rectangle bounds)
+        private static Rectangle Clip(double[] element, Rectangle bounds)
         {
-            if (element.IsEmpty || element.Width <= 0 || element.Height <= 0 ||
-                double.IsNaN(element.Left) || double.IsNaN(element.Top) ||
-                element.Right <= bounds.Left || element.Left >= bounds.Right ||
-                element.Bottom <= bounds.Top || element.Top >= bounds.Bottom)
+            if (element == null || element.Length != 4 || element[2] <= 0 || element[3] <= 0)
+                return Rectangle.Empty;
+            double left = element[0], top = element[1], right = left + element[2], bottom = top + element[3];
+            if (double.IsNaN(left) || double.IsNaN(top) || double.IsNaN(right) || double.IsNaN(bottom) ||
+                right <= bounds.Left || left >= bounds.Right || bottom <= bounds.Top || top >= bounds.Bottom)
                 return Rectangle.Empty;
 
             return Rectangle.FromLTRB(
-                (int)Math.Floor(Math.Max(element.Left, bounds.Left)),
-                (int)Math.Floor(Math.Max(element.Top, bounds.Top)),
-                (int)Math.Ceiling(Math.Min(element.Right, bounds.Right)),
-                (int)Math.Ceiling(Math.Min(element.Bottom, bounds.Bottom)));
+                (int)Math.Floor(Math.Max(left, bounds.Left)),
+                (int)Math.Floor(Math.Max(top, bounds.Top)),
+                (int)Math.Ceiling(Math.Min(right, bounds.Right)),
+                (int)Math.Ceiling(Math.Min(bottom, bounds.Bottom)));
         }
 
         private static Rectangle Union(Rectangle first, Rectangle second)
         {
             return first.IsEmpty ? second : Rectangle.Union(first, second);
+        }
+
+        public void Dispose()
+        {
+            automation.Dispose();
         }
     }
 }

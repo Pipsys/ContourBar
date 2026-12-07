@@ -24,6 +24,7 @@ namespace ContourBar
         private bool requestedShowLine = true;
         private bool writtenShowLine;
         private bool attempted;
+        private bool restartedAfterExit;
         private bool stopping;
         private TextId status;
 
@@ -53,6 +54,7 @@ namespace ContourBar
                 requested = mode;
                 requestedShowLine = showLine;
                 attempted = false;
+                restartedAfterExit = false;
                 Report(TextId.None);
             }
 
@@ -63,7 +65,15 @@ namespace ContourBar
                     bool wasStopping = stopping;
                     ReleaseRunner();
                     if (!showLine && !wasStopping)
-                        Report(TextId.HelperExited);
+                    {
+                        if (restartedAfterExit)
+                            Report(TextId.HelperExited);
+                        else
+                        {
+                            restartedAfterExit = true;
+                            attempted = false;
+                        }
+                    }
                 }
 
                 if (runner == null)

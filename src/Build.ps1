@@ -40,11 +40,8 @@ $arguments = @(
     '/reference:System.IO.Compression.dll'
     '/reference:System.IO.Compression.FileSystem.dll'
 )
-foreach ($assembly in 'UIAutomationClient.dll', 'UIAutomationTypes.dll', 'WindowsBase.dll') {
-    $arguments += '/reference:' + (Join-Path $framework "WPF\$assembly")
-}
 foreach ($source in 'Native.cs', 'Program.cs', 'SettingsForm.cs', 'UserSettings.cs', 'TaskbarLayout.cs', 'TaskbarController.cs',
-    'TaskbarBackdropEffect.cs', 'SettingsTheme.cs', 'TrayMenu.cs', 'WelcomeForm.cs', 'UiText.cs') {
+    'TaskbarAutomation.cs', 'TaskbarBackdropEffect.cs', 'SettingsTheme.cs', 'TrayMenu.cs', 'WelcomeForm.cs', 'UiText.cs') {
     $arguments += Join-Path $PSScriptRoot $source
 }
 
