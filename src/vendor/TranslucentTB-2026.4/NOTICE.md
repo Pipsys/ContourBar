@@ -1,8 +1,8 @@
 # TranslucentTB 2026.4
 
-TranslucentTB разработан Чарльзом Милеттом (sylveon) и участниками проекта. `src/Restore-Dependencies.ps1` загружает в этот каталог оригинальные архивы 2026.4. В дистрибутиве ContourBar они поставляются вместе с соответствующими исходниками. [Релиз TranslucentTB 2026.4](https://github.com/TranslucentTB/TranslucentTB/releases/tag/2026.4)
+TranslucentTB разработан Чарльзом Милеттом (sylveon) и участниками проекта. `src/Restore-Dependencies.ps1` загружает в этот каталог оригинальные архивы 2026.4. Полная сборка ContourBar содержит соответствующие исходники. Для облегчённой сборки `TranslucentTB-source-2026.4.zip` доступен там же, где и архив с программой. [Релиз TranslucentTB 2026.4](https://github.com/TranslucentTB/TranslucentTB/releases/tag/2026.4)
 
-TranslucentTB распространяется на условиях GNU General Public License версии 3. Полный текст лицензии находится в файле `LICENSE.md`. Соответствующий исходный код включён в архив `TranslucentTB-source-2026.4.zip` и соответствует коммиту `05bbdf57c8a185bfbb44e5f11457e45365994e82`. [Исходный код 2026.4](https://github.com/TranslucentTB/TranslucentTB/archive/refs/tags/2026.4.zip) · [Лицензия 2026.4](https://github.com/TranslucentTB/TranslucentTB/blob/2026.4/LICENSE.md)
+TranslucentTB распространяется на условиях GNU General Public License версии 3. Полный текст лицензии находится в файле `LICENSE.md`. Архив `TranslucentTB-source-2026.4.zip` содержит соответствующий исходный код коммита `05bbdf57c8a185bfbb44e5f11457e45365994e82`. [Исходный код 2026.4](https://github.com/TranslucentTB/TranslucentTB/archive/refs/tags/2026.4.zip) · [Лицензия 2026.4](https://github.com/TranslucentTB/TranslucentTB/blob/2026.4/LICENSE.md)
 
 | Файл | SHA-256 |
 | --- | --- |

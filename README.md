@@ -33,4 +33,4 @@ The compact layout has been exercised on Windows 11 26H2 (26300.10075) and in Wi
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for issue and pull request guidelines. ContourBar's own code is distributed under the [MIT License](LICENSE).
 
-TranslucentTB runs as a separate process and keeps its [GPL-3.0 license and corresponding source](src/vendor/TranslucentTB-2026.4/NOTICE.md). A packaged build includes its license and source archive. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) and retains its [license notice](src/GitHub-Mark-LICENSE.txt).
+TranslucentTB runs as a separate process and keeps its [GPL-3.0 license and corresponding source](src/vendor/TranslucentTB-2026.4/NOTICE.md). The full package includes the source archive. `src/Package.ps1 -RuntimeOnly` places it beside the runtime ZIP for distribution from the same location. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) and retains its [license notice](src/GitHub-Mark-LICENSE.txt).
