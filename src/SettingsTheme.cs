@@ -99,7 +99,7 @@ namespace ContourBar
         private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     }
 
-    internal enum SettingGlyph { Taskbar, Window, Corner, Height, Backdrop, Language }
+    internal enum SettingGlyph { Taskbar, Window, Corner, Height, Backdrop, Language, Startup }
 
     internal sealed class SettingGlyphView : Control
     {
@@ -157,6 +157,10 @@ namespace ContourBar
                         graphics.DrawEllipse(pen, 2, 2, 14, 14);
                         graphics.DrawEllipse(pen, 6, 2, 6, 14);
                         graphics.DrawLine(pen, 2, 9, 16, 9);
+                        break;
+                    case SettingGlyph.Startup:
+                        graphics.DrawArc(pen, 3, 3, 12, 12, -50, 280);
+                        graphics.DrawLine(pen, 9, 2, 9, 8);
                         break;
                 }
             }

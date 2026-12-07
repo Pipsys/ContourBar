@@ -8,7 +8,7 @@ namespace ContourBar
 
     internal enum TextId
     {
-        None, Language, WindowsDefault, SettingsTitle, GitHubTip, GitHubUnavailable, EnableAppearance,
+        None, Language, WindowsDefault, SettingsTitle, GitHubTip, GitHubUnavailable, EnableAppearance, StartWithWindows, StartupFailed,
         Appearance, Shape, StandardShape, Radius, Height, Pixels, Backdrop, SystemBackdrop,
         Opaque, Clear, Translucent, Blur, Acrylic,
         Close, Reset, Welcome, WelcomeDescription, ShapeDescription, BackdropDescription, Continue, Exit, SettingsMenu,
@@ -32,6 +32,8 @@ namespace ContourBar
             { TextId.GitHubTip, new Translation("Открыть репозиторий ContourBar на GitHub", "Open the ContourBar repository on GitHub") },
             { TextId.GitHubUnavailable, new Translation("Не удалось открыть GitHub в браузере.", "Could not open GitHub in the browser.") },
             { TextId.EnableAppearance, new Translation("Включить оформление", "Enable taskbar styling") },
+            { TextId.StartWithWindows, new Translation("Запускать вместе с Windows", "Start with Windows") },
+            { TextId.StartupFailed, new Translation("Не удалось изменить настройку автозагрузки Windows.", "Could not change the Windows startup setting.") },
             { TextId.Appearance, new Translation("Оформление панели задач", "Taskbar styling") },
             { TextId.Shape, new Translation("Форма панели", "Taskbar shape") },
             { TextId.StandardShape, new Translation("Стандартная форма панели", "Standard taskbar shape") },

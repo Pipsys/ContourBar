@@ -27,6 +27,7 @@ namespace ContourBar
         private readonly Bitmap gitHubMark;
         private readonly ToolTip headerTips = new ToolTip();
         private readonly SettingsSwitch enabledToggle;
+        private readonly SettingsSwitch startupToggle;
         private readonly SettingsSwitch standardShapeToggle;
         private readonly SettingsSlider radiusSlider;
         private readonly Label radiusLabel;
@@ -53,9 +54,9 @@ namespace ContourBar
         private TextId backdropMessage;
         private bool updating;
 
-        internal SettingsForm(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape,
+        internal SettingsForm(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape, bool startWithWindows,
             Action<int> changeRadius, Action<int> changeHeight, Action<TaskbarBackdrop> changeBackdrop,
-            Action<bool> changeEnabled, Action<bool> changeStandardShape)
+            Action<bool> changeEnabled, Action<bool> changeStandardShape, Func<bool, bool> changeStartup)
         {
             SuspendLayout();
             DoubleBuffered = true;
@@ -69,7 +70,7 @@ namespace ContourBar
             Icon = Program.AppIcon;
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
-            ClientSize = new Size(590, 510);
+            ClientSize = new Size(590, 554);
             MinimumSize = SizeFromClientSize(ClientSize);
 
             layout = new TableLayoutPanel
@@ -81,7 +82,7 @@ namespace ContourBar
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 106F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 156F));
             backdropCardRow = new RowStyle(SizeType.Absolute, 58F);
@@ -121,8 +122,9 @@ namespace ContourBar
             header.Controls.Add(gitHubButton, 2, 0);
             layout.Controls.Add(header, 0, 0);
 
-            TableLayoutPanel general = AddCard(1, 1);
-            general.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            TableLayoutPanel general = AddCard(1, 2);
+            general.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            general.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             enabledToggle = new SettingsSwitch
             {
                 Name = "EnabledToggle",
@@ -135,6 +137,19 @@ namespace ContourBar
             generalRow.Controls.Add(enabledToggle, 1, 0);
             generalRow.SetColumnSpan(enabledToggle, 2);
             general.Controls.Add(generalRow, 0, 0);
+
+            startupToggle = new SettingsSwitch
+            {
+                Name = "StartWithWindowsToggle",
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                Checked = startWithWindows,
+                UseVisualStyleBackColor = true
+            };
+            TableLayoutPanel startupRow = CreateSettingRow(SettingGlyph.Startup, 1, divider: true);
+            startupRow.Controls.Add(startupToggle, 1, 0);
+            startupRow.SetColumnSpan(startupToggle, 2);
+            general.Controls.Add(startupRow, 0, 1);
 
             shapeHeading = new Label { Font = sectionFont, Dock = DockStyle.Fill,
                 Margin = new Padding(2, 0, 0, 0), TextAlign = ContentAlignment.TopLeft };
@@ -251,6 +266,15 @@ namespace ContourBar
                 RefreshControls();
                 if (!updating)
                     changeEnabled(enabledToggle.Checked);
+            };
+            startupToggle.CheckedChanged += (sender, args) =>
+            {
+                if (updating || changeStartup(startupToggle.Checked))
+                    return;
+                updating = true;
+                try { startupToggle.Checked = !startupToggle.Checked; }
+                finally { updating = false; }
+                MessageBox.Show(this, UiText.Get(TextId.StartupFailed), "ContourBar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
             standardShapeToggle.CheckedChanged += (sender, args) =>
             {
@@ -475,7 +499,7 @@ namespace ContourBar
                 frame.BackColor = theme.Canvas;
             foreach (TableLayoutPanel surface in surfaces)
                 surface.BackColor = theme.Surface;
-            enabledToggle.Theme = standardShapeToggle.Theme = theme;
+            enabledToggle.Theme = startupToggle.Theme = standardShapeToggle.Theme = theme;
             radiusSlider.Theme = heightSlider.Theme = theme;
             backdropSelector.Theme = languageSelector.Theme = theme;
             backdropSelector.BackColor = languageSelector.BackColor = theme.Popup;
@@ -499,6 +523,7 @@ namespace ContourBar
                 headerTips.SetToolTip(gitHubButton, UiText.Get(TextId.GitHubTip));
                 enabledToggle.Text = UiText.Get(TextId.EnableAppearance);
                 enabledToggle.AccessibleName = UiText.Get(TextId.Appearance);
+                startupToggle.AccessibleName = startupToggle.Text = UiText.Get(TextId.StartWithWindows);
                 shapeHeading.Text = UiText.Get(TextId.Shape);
                 standardShapeToggle.Text = UiText.Get(TextId.StandardShape);
                 radiusSlider.AccessibleName = radiusLabel.Text = UiText.Get(TextId.Radius);

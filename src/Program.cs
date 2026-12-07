@@ -144,6 +144,7 @@ namespace ContourBar
         private bool heightChanged;
         private bool backdropChanged;
         private bool shapeChanged;
+        private bool startWithWindows;
         private bool showingWelcome;
         private SettingsForm settings;
 
@@ -152,6 +153,8 @@ namespace ContourBar
             this.stop = stop;
             this.show = show;
             this.log = log;
+            if (!UserSettings.InitializeStartup(Application.ExecutablePath, out startWithWindows))
+                log("Could not configure Windows startup.");
             menu = new TrayMenu(ShowSettings, ExitThread, SetEnabled);
             icon = new NotifyIcon
             {
@@ -217,8 +220,8 @@ namespace ContourBar
         {
             if (settings == null)
             {
-                settings = new SettingsForm(radius, height, backdrop, enabled, standardShape,
-                    SetRadius, SetHeight, SetBackdrop, SetEnabled, SetStandardShape);
+                settings = new SettingsForm(radius, height, backdrop, enabled, standardShape, startWithWindows,
+                    SetRadius, SetHeight, SetBackdrop, SetEnabled, SetStandardShape, SetStartWithWindows);
                 settings.FormClosed += (sender, args) =>
                 {
                     SaveSettings();
@@ -280,6 +283,14 @@ namespace ContourBar
             refresh.Set();
             saveTimer.Stop();
             saveTimer.Start();
+        }
+
+        private bool SetStartWithWindows(bool value)
+        {
+            if (!UserSettings.SaveStartup(Application.ExecutablePath, value))
+                return false;
+            startWithWindows = value;
+            return true;
         }
 
         private void SetStandardShape(bool value)

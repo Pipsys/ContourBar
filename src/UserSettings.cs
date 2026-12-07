@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Security;
+using Microsoft.Win32;
 
 namespace ContourBar
 {
@@ -21,6 +23,12 @@ namespace ContourBar
         internal const int MinHeight = 36;
         internal const int DefaultHeight = 40;
         internal const int MaxHeight = 48;
+
+        private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string StartupEntry = "ContourBar";
+        private const string PreferenceKey = @"Software\ContourBar";
+        private const string StartupConfigured = "StartupConfigured";
+        private const int StartupCommandLimit = 260;
 
         private static readonly string DirectoryPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ContourBar");
@@ -68,6 +76,67 @@ namespace ContourBar
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
             return fallback;
+        }
+
+        internal static bool InitializeStartup(string executable, out bool enabled)
+        {
+            enabled = false;
+            try
+            {
+                using (RegistryKey run = Registry.CurrentUser.OpenSubKey(StartupKey))
+                using (RegistryKey preferences = Registry.CurrentUser.OpenSubKey(PreferenceKey))
+                {
+                    string registered = run == null ? null : run.GetValue(StartupEntry) as string;
+                    enabled = !string.IsNullOrEmpty(registered);
+                    bool configured = preferences != null && Equals(preferences.GetValue(StartupConfigured), 1);
+                    // Once configured, removing the Run entry is also an opt-out.
+                    if (configured && (!enabled || string.Equals(registered, StartupCommand(executable), StringComparison.OrdinalIgnoreCase)))
+                        return true;
+                }
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (SecurityException) { return false; }
+
+            if (!SaveStartup(executable, true))
+                return false;
+            enabled = true;
+            return true;
+        }
+
+        internal static bool SaveStartup(string executable, bool enabled)
+        {
+            string command = StartupCommand(executable);
+            if (enabled && command.Length > StartupCommandLimit)
+                return false;
+
+            try
+            {
+                using (RegistryKey run = enabled ? Registry.CurrentUser.CreateSubKey(StartupKey) : Registry.CurrentUser.OpenSubKey(StartupKey, true))
+                using (RegistryKey preferences = Registry.CurrentUser.CreateSubKey(PreferenceKey))
+                {
+                    if (preferences == null || (enabled && run == null))
+                        return false;
+                    if (!Equals(preferences.GetValue(StartupConfigured), 1))
+                        preferences.SetValue(StartupConfigured, 1, RegistryValueKind.DWord);
+                    if (enabled)
+                    {
+                        if (!string.Equals(run.GetValue(StartupEntry) as string, command, StringComparison.OrdinalIgnoreCase))
+                            run.SetValue(StartupEntry, command, RegistryValueKind.String);
+                    }
+                    else if (run != null)
+                        run.DeleteValue(StartupEntry, false);
+                }
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (SecurityException) { return false; }
+        }
+
+        private static string StartupCommand(string executable)
+        {
+            return "\"" + executable + "\" --background";
         }
 
         internal static bool SaveRadius(int radius)
