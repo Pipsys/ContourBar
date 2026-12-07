@@ -11,6 +11,15 @@ namespace ContourBar
     internal sealed class SettingsForm : Form
     {
         private const string GitHubUrl = "https://github.com/Pipsys/ContourBar";
+        private static readonly KeyValuePair<TaskbarBackdrop, TextId>[] BackdropOptions =
+        {
+            new KeyValuePair<TaskbarBackdrop, TextId>(TaskbarBackdrop.System, TextId.SystemBackdrop),
+            new KeyValuePair<TaskbarBackdrop, TextId>(TaskbarBackdrop.Opaque, TextId.Opaque),
+            new KeyValuePair<TaskbarBackdrop, TextId>(TaskbarBackdrop.Clear, TextId.Clear),
+            new KeyValuePair<TaskbarBackdrop, TextId>(TaskbarBackdrop.Translucent, TextId.Translucent),
+            new KeyValuePair<TaskbarBackdrop, TextId>(TaskbarBackdrop.Blur, TextId.Blur),
+            new KeyValuePair<TaskbarBackdrop, TextId>(TaskbarBackdrop.Acrylic, TextId.Acrylic)
+        };
         private readonly Font bodyFont;
         private readonly Font headingFont;
         private readonly Font sectionFont;
@@ -234,7 +243,7 @@ namespace ContourBar
             {
                 radiusSlider.Value = UserSettings.DefaultRadius;
                 heightSlider.Value = UserSettings.DefaultHeight;
-                backdropSelector.SelectedIndex = (int)TaskbarBackdrop.System;
+                backdropSelector.SelectedIndex = 0;
                 standardShapeToggle.Checked = false;
             };
             enabledToggle.CheckedChanged += (sender, args) =>
@@ -265,7 +274,7 @@ namespace ContourBar
             {
                 RefreshControls();
                 if (!updating && backdropSelector.SelectedIndex >= 0)
-                    changeBackdrop((TaskbarBackdrop)backdropSelector.SelectedIndex);
+                    changeBackdrop(BackdropOptions[backdropSelector.SelectedIndex].Key);
             };
 
             ApplyTheme();
@@ -386,9 +395,7 @@ namespace ContourBar
                 standardShapeToggle.Checked = standardShape;
                 radiusSlider.Value = Math.Max(radiusSlider.Minimum, Math.Min(radius, radiusSlider.Maximum));
                 heightSlider.Value = Math.Max(heightSlider.Minimum, Math.Min(height, heightSlider.Maximum));
-                int backdropIndex = (int)backdrop;
-                backdropSelector.SelectedIndex = backdropIndex >= 0 && backdropIndex < backdropSelector.Items.Count
-                    ? backdropIndex : (int)TaskbarBackdrop.System;
+                backdropSelector.SelectedIndex = Math.Max(0, Array.FindIndex(BackdropOptions, option => option.Key == backdrop));
                 RefreshControls();
             }
             finally
@@ -446,7 +453,7 @@ namespace ContourBar
             backdropSelector.Enabled = enabledToggle.Checked;
             resetButton.Enabled = enabledToggle.Checked &&
                 (radiusSlider.Value != UserSettings.DefaultRadius || heightSlider.Value != UserSettings.DefaultHeight ||
-                 backdropSelector.SelectedIndex != (int)TaskbarBackdrop.System || standardShapeToggle.Checked);
+                 backdropSelector.SelectedIndex > 0 || standardShapeToggle.Checked);
         }
 
         private void RefreshGeometryColors(bool enabled)
@@ -503,7 +510,8 @@ namespace ContourBar
                 resetButton.Text = UiText.Get(TextId.Reset);
                 int index = Math.Max(0, backdropSelector.SelectedIndex);
                 backdropSelector.Items.Clear();
-                backdropSelector.Items.AddRange(new object[] { UiText.Get(TextId.SystemBackdrop), UiText.Get(TextId.Translucent), UiText.Get(TextId.Blur) });
+                foreach (var option in BackdropOptions)
+                    backdropSelector.Items.Add(UiText.Get(option.Value));
                 backdropSelector.SelectedIndex = index;
                 SetBackdropStatus(backdropMessage);
                 RefreshControls();

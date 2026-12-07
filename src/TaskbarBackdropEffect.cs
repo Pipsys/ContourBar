@@ -259,17 +259,33 @@ namespace ContourBar
 
         private void WriteConfiguration(TaskbarBackdrop mode, bool showLine)
         {
-            string accent = "normal";
-            string color = "#00000000";
-            if (mode == TaskbarBackdrop.Translucent)
+            string accent, color;
+            switch (mode)
             {
-                accent = "clear";
-                color = "#60606050";
-            }
-            else if (mode == TaskbarBackdrop.Blur)
-            {
-                accent = "blur";
-                color = "#30303018";
+                case TaskbarBackdrop.Opaque:
+                    accent = "opaque";
+                    color = "#000000FF";
+                    break;
+                case TaskbarBackdrop.Clear:
+                    accent = "clear";
+                    color = "#00000000";
+                    break;
+                case TaskbarBackdrop.Translucent:
+                    accent = "clear";
+                    color = "#60606050";
+                    break;
+                case TaskbarBackdrop.Blur:
+                    accent = "blur";
+                    color = "#30303018";
+                    break;
+                case TaskbarBackdrop.Acrylic:
+                    accent = "acrylic";
+                    color = "#20202080";
+                    break;
+                default:
+                    accent = "normal";
+                    color = "#00000000";
+                    break;
             }
 
             string json = "{\n" +

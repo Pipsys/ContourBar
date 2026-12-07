@@ -6,9 +6,12 @@ namespace ContourBar
 {
     internal enum TaskbarBackdrop
     {
-        System,
-        Translucent,
-        Blur
+        System = 0,
+        Translucent = 1,
+        Blur = 2,
+        Opaque = 3,
+        Clear = 4,
+        Acrylic = 5
     }
 
     internal static class UserSettings
@@ -40,7 +43,7 @@ namespace ContourBar
         internal static TaskbarBackdrop LoadBackdrop()
         {
             return (TaskbarBackdrop)LoadNumber(BackdropPath, (int)TaskbarBackdrop.System,
-                (int)TaskbarBackdrop.Blur, (int)TaskbarBackdrop.System);
+                (int)TaskbarBackdrop.Acrylic, (int)TaskbarBackdrop.System);
         }
 
         internal static bool LoadStandardShape()

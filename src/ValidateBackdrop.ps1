@@ -24,8 +24,12 @@ $report = [ordered]@{
     Tests = [ordered]@{
         SystemInitiallySelected = $false
         ModesPreserveNativeWindowStyle = $false
+        OpaqueIsBlack = $false
+        TransparentRevealsBackground = $false
         TranslucencyApplies = $false
         BackgroundVisiblyBlurs = $false
+        AcrylicApplies = $false
+        StandardShapeSupportsNewModes = $false
         StartIconColorsPreserved = $false
         ReturningToSystemRestoresBackground = $false
         ExitRestoresTaskbarAndStopsHelper = $false
@@ -36,9 +40,18 @@ $report = [ordered]@{
     Errors = @()
 }
 
+enum BackdropChoice {
+    Normal
+    Opaque
+    Transparent
+    Translucent
+    Blur
+    Acrylic
+}
+
 $process = $null
 $originalCursor = $null
-$preferences = foreach ($name in 'radius.txt', 'height.txt', 'backdrop.txt') {
+$preferences = foreach ($name in 'radius.txt', 'height.txt', 'backdrop.txt', 'standard-shape.txt') {
     @{
         Path = Join-Path (Join-Path $env:LOCALAPPDATA 'ContourBar') $name
         OriginalBytes = $null
@@ -273,14 +286,20 @@ namespace ContourBackdropValidation
                 GetClassName(window, name, name.Capacity);
                 if (name.ToString().IndexOf("COMBOBOX", StringComparison.OrdinalIgnoreCase) < 0)
                     return true;
-                string system = ComboText(window, 0), translucent = ComboText(window, 1), blur = ComboText(window, 2);
-                if (!(system == "Системный" && translucent == "Полупрозрачный" && blur == "Размытие") &&
-                    !(system == "System" && translucent == "Translucent" && blur == "Blur"))
+                if (!MatchesChoices(window, new[] { "Обычный", "Непрозрачный", "Прозрачный", "Полупрозрачный", "Размытый", "Акриловый" }) &&
+                    !MatchesChoices(window, new[] { "Normal", "Opaque", "Transparent", "Translucent", "Blur", "Acrylic" }))
                     return true;
                 result = window;
                 return false;
             }, IntPtr.Zero);
             return result;
+        }
+
+        private static bool MatchesChoices(IntPtr combo, string[] choices)
+        {
+            for (int i = 0; i < choices.Length; i++)
+                if (ComboText(combo, i) != choices[i]) return false;
+            return ComboText(combo, choices.Length) == null;
         }
 
         private static string ComboText(IntPtr combo, int index)
@@ -303,6 +322,25 @@ namespace ContourBackdropValidation
                 throw new InvalidOperationException("Could not change the backdrop selector.");
             long notification = (SelectionChanged << 16) | (GetDlgCtrlID(combo) & 0xFFFF);
             SendMessage(GetParent(combo), Command, (IntPtr)notification, combo);
+        }
+
+        public static bool ToggleStandardShape(IntPtr combo)
+        {
+            IntPtr settings = combo, parent;
+            while ((parent = GetParent(settings)) != IntPtr.Zero) settings = parent;
+            IntPtr toggle = IntPtr.Zero;
+            EnumChildWindows(settings, (window, parameter) =>
+            {
+                var text = new StringBuilder(128);
+                SendMessageText(window, 0x000D, (IntPtr)text.Capacity, text);
+                if (text.ToString() != "Стандартная форма панели" && text.ToString() != "Standard taskbar shape")
+                    return true;
+                toggle = window;
+                return false;
+            }, IntPtr.Zero);
+            if (toggle == IntPtr.Zero) return false;
+            SendMessage(toggle, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+            return true;
         }
 
         public static State Read()
@@ -468,6 +506,33 @@ namespace ContourBackdropValidation
             }
         }
 
+        public static double BlackFraction(string path, bool compact)
+        {
+            IntPtr region = CreateRectRgn(0, 0, 0, 0);
+            try
+            {
+                if (region == IntPtr.Zero || (compact && GetWindowRgn(Taskbar(), region) != 3))
+                    throw new InvalidOperationException("The taskbar region was unavailable for black pixel sampling.");
+                int black = 0, total = 0;
+                using (var bitmap = new Bitmap(path))
+                {
+                    for (int x = 4; x < bitmap.Width - 4; x += 2)
+                    {
+                        for (int y = 4; y < bitmap.Height - 4; y += 2)
+                        {
+                            if (compact && (!PtInRegion(region, x - 3, y) || !PtInRegion(region, x + 3, y) ||
+                                !PtInRegion(region, x, y - 3) || !PtInRegion(region, x, y + 3))) continue;
+                            Color pixel = bitmap.GetPixel(x, y);
+                            if (pixel.R <= 3 && pixel.G <= 3 && pixel.B <= 3) black++;
+                            total++;
+                        }
+                    }
+                }
+                return total == 0 ? 0 : (double)black / total;
+            }
+            finally { if (region != IntPtr.Zero) DeleteObject(region); }
+        }
+
         private static bool Near(Color first, Color second)
         {
             const int tolerance = 12;
@@ -500,7 +565,7 @@ namespace ContourBackdropValidation
     $process = Start-Process -FilePath $exe -PassThru
     $selector = Wait-State { [ContourBackdropValidation.Native]::FindSettingsCombo($process.Id) } {
         param($handle) $handle -ne [IntPtr]::Zero
-    } 'The settings window did not expose the three expected backdrop choices.'
+    } 'The settings window did not expose the expected backdrop choices.'
 
     $report.Samples.SystemStyle = Wait-State { [ContourBackdropValidation.Native]::Read() } {
         param($state) $state.Compact -and (Test-NativeStyle $state $report.Samples.InitialStyle)
@@ -511,7 +576,7 @@ namespace ContourBackdropValidation
     $report.Samples.SystemStripeContrast = Measure-Background 12 'system-background'
     $report.Samples.SystemWideStripeContrast = Measure-Background 120 'system-background-wide'
 
-    [ContourBackdropValidation.Native]::Select($selector, 1)
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Translucent)
     $report.Samples.TranslucentHelperPid = Wait-State { (Get-BackdropHelpers).Id } {
         param($ids) @($ids).Count -eq 1 -and $null -ne $ids
     } 'Translucency did not start one TranslucentTB helper in the guest.'
@@ -527,7 +592,7 @@ namespace ContourBackdropValidation
     }
     $report.Tests.TranslucencyApplies = $true
 
-    [ContourBackdropValidation.Native]::Select($selector, 2)
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Blur)
     $report.Samples.BlurStripeContrast = Wait-State {
         $report.Samples.BlurStripeContrast = Measure-Background 12 'blurred-background'
         $report.Samples.BlurStripeContrast
@@ -546,19 +611,80 @@ namespace ContourBackdropValidation
     }
     $report.Tests.ModesPreserveNativeWindowStyle = $true
 
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Opaque)
+    $report.Samples.OpaqueBackground = Wait-State {
+        $contrast = Measure-Background 120 'opaque-background'
+        [pscustomobject]@{
+            Contrast = $contrast
+            BlackFraction = [ContourBackdropValidation.Native]::BlackFraction((Join-Path $output 'opaque-background.png'), $true)
+        }
+    } { param($sample) $sample.BlackFraction -gt 0.5 -and $sample.Contrast -lt 15 } 'Opaque did not render a black taskbar background.'
+    $opaqueStart = Get-StartIconPoint
+    $report.Tests.OpaqueIsBlack = $true
+
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Transparent)
+    $report.Samples.TransparentStripeContrast = Wait-State { Measure-Background 12 'transparent-background' } {
+        param($contrast) $contrast -gt ($report.Samples.TranslucentStripeContrast + 12) -and $contrast -gt 320
+    } 'Transparent did not reveal the sharp background without a tint.'
+    $transparentStart = Get-StartIconPoint
+    $report.Tests.TransparentRevealsBackground = $true
+
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Acrylic)
+    $report.Samples.AcrylicStripeContrast = Wait-State { Measure-Background 12 'acrylic-background' } {
+        param($contrast) $contrast -lt ($report.Samples.TransparentStripeContrast * 0.65)
+    } 'Acrylic did not soften the narrow stripes.'
+    $acrylicStart = Get-StartIconPoint
+    $report.Samples.AcrylicWideStripeContrast = Measure-Background 120 'acrylic-background-wide'
+    if ($report.Samples.AcrylicWideStripeContrast -le ($report.Samples.AcrylicStripeContrast + 6)) {
+        throw 'Acrylic did not preserve the wider backdrop pattern.'
+    }
+    $report.Tests.AcrylicApplies = $true
+
     $systemImage = Join-Path $output 'system-background.png'
     $report.Samples.TranslucentStartIcon = [ContourBackdropValidation.Native]::CompareStartIcon(
         $systemImage, $systemStart, (Join-Path $output 'translucent-background.png'), $translucentStart)
     $report.Samples.BlurStartIcon = [ContourBackdropValidation.Native]::CompareStartIcon(
         $systemImage, $systemStart, (Join-Path $output 'blurred-background.png'), $blurStart)
-    foreach ($comparison in $report.Samples.TranslucentStartIcon, $report.Samples.BlurStartIcon) {
+    $report.Samples.OpaqueStartIcon = [ContourBackdropValidation.Native]::CompareStartIcon(
+        $systemImage, $systemStart, (Join-Path $output 'opaque-background.png'), $opaqueStart)
+    $report.Samples.TransparentStartIcon = [ContourBackdropValidation.Native]::CompareStartIcon(
+        $systemImage, $systemStart, (Join-Path $output 'transparent-background.png'), $transparentStart)
+    $report.Samples.AcrylicStartIcon = [ContourBackdropValidation.Native]::CompareStartIcon(
+        $systemImage, $systemStart, (Join-Path $output 'acrylic-background.png'), $acrylicStart)
+    foreach ($comparison in $report.Samples.TranslucentStartIcon, $report.Samples.BlurStartIcon,
+            $report.Samples.OpaqueStartIcon, $report.Samples.TransparentStartIcon, $report.Samples.AcrylicStartIcon) {
         if ($comparison.MedianRedDifference -gt 2 -or $comparison.MedianGreenDifference -gt 2 -or $comparison.MedianBlueDifference -gt 2) {
             throw 'Backdrop modes changed the RGB values of the opaque interior of the native Start icon.'
         }
     }
     $report.Tests.StartIconColorsPreserved = $true
 
-    [ContourBackdropValidation.Native]::Select($selector, 0)
+    if (-not [ContourBackdropValidation.Native]::ToggleStandardShape($selector)) { throw 'The standard shape control was unavailable.' }
+    $null = Wait-State { [ContourBackdropValidation.Native]::Read() } { param($state) -not $state.Compact } `
+        'The standard shape was not restored.'
+    foreach ($option in [BackdropChoice]::Opaque, [BackdropChoice]::Transparent, [BackdropChoice]::Acrylic) {
+        [ContourBackdropValidation.Native]::Select($selector, $option)
+        $report.Samples['Standard' + $option] = Wait-State {
+            $contrast = Measure-Background 12 "standard-$option" $false
+            [pscustomobject]@{
+                Contrast = $contrast
+                BlackFraction = [ContourBackdropValidation.Native]::BlackFraction((Join-Path $output "standard-$option.png"), $false)
+            }
+        } {
+            param($sample)
+            switch ($option) {
+                Opaque { $sample.BlackFraction -gt 0.75 }
+                Transparent { $sample.Contrast -gt 320 }
+                Acrylic { $sample.Contrast -lt 100 -and $sample.BlackFraction -lt 0.2 }
+            }
+        } "$option did not apply in the standard shape."
+    }
+    if (-not [ContourBackdropValidation.Native]::ToggleStandardShape($selector)) { throw 'The compact shape control was unavailable.' }
+    $null = Wait-State { [ContourBackdropValidation.Native]::Read() } { param($state) $state.Compact } `
+        'The compact taskbar was not restored.'
+    $report.Tests.StandardShapeSupportsNewModes = $true
+
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Normal)
     $report.Samples.RestoredSystemWideStripeContrast = Wait-State {
         $report.Samples.RestoredSystemWideStripeContrast = Measure-Background 120 'restored-system-background-wide'
         $report.Samples.RestoredSystemWideStripeContrast
@@ -570,7 +696,7 @@ namespace ContourBackdropValidation
     }
     $report.Tests.ReturningToSystemRestoresBackground = $true
 
-    [ContourBackdropValidation.Native]::Select($selector, 2)
+    [ContourBackdropValidation.Native]::Select($selector, [BackdropChoice]::Blur)
     $report.Samples.ReappliedBlurWideStripeContrast = Wait-State { Measure-Background 120 'reapplied-blur-background-wide' } {
         param($contrast) [Math]::Abs($contrast - $report.Samples.BlurWideStripeContrast) -le 5 -and (Get-BackdropHelpers).Count -eq 1
     } 'Blur did not reapply before the exit test.'
@@ -595,7 +721,7 @@ namespace ContourBackdropValidation
     $selector = Wait-State { [ContourBackdropValidation.Native]::FindSettingsCombo($process.Id) } {
         param($handle) $handle -ne [IntPtr]::Zero
     } 'Settings did not reopen after restarting ContourBar.'
-    if ([ContourBackdropValidation.Native]::Selection($selector) -ne 2) { throw 'Restart did not retain the chosen blur mode.' }
+    if ([ContourBackdropValidation.Native]::Selection($selector) -ne [int][BackdropChoice]::Blur) { throw 'Restart did not retain the chosen blur mode.' }
     $null = Wait-State { [ContourBackdropValidation.Native]::Read() } {
         param($state) $state.Compact -and (Test-NativeStyle $state $report.Samples.InitialStyle) -and (Get-BackdropHelpers).Count -eq 1
     } 'Restart did not restore the compact taskbar and its background helper.'
