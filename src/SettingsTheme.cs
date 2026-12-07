@@ -234,7 +234,7 @@ namespace ContourBar
         }
     }
 
-    internal sealed class SettingsCombo : ComboBox
+    internal class SettingsCombo : ComboBox
     {
         internal SettingsTheme Theme { get; set; }
 
@@ -283,6 +283,43 @@ namespace ContourBar
                 using (var pen = new Pen(color, LogicalToDeviceUnits(1)))
                     graphics.DrawLines(pen, new[] { new Point(x - halfWidth, y - halfHeight), new Point(x, y + halfHeight), new Point(x + halfWidth, y - halfHeight) });
             }
+        }
+    }
+
+    internal sealed class LanguageSelector : SettingsCombo
+    {
+        private bool updating;
+
+        internal LanguageSelector()
+        {
+            Name = "LanguageSelector";
+            ItemHeight = 25;
+            ApplyLanguage();
+        }
+
+        internal void ApplyLanguage()
+        {
+            updating = true;
+            BeginUpdate();
+            try
+            {
+                AccessibleName = UiText.Get(TextId.Language);
+                Items.Clear();
+                Items.AddRange(new object[] { UiText.Get(TextId.WindowsDefault), "Русский", "English" });
+                SelectedIndex = (int)UiText.Preference;
+            }
+            finally
+            {
+                EndUpdate();
+                updating = false;
+            }
+        }
+
+        protected override void OnSelectedIndexChanged(EventArgs args)
+        {
+            base.OnSelectedIndexChanged(args);
+            if (!updating && SelectedIndex >= 0)
+                UiText.SetLanguage((UiLanguage)SelectedIndex);
         }
     }
 }

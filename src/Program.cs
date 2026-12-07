@@ -133,8 +133,8 @@ namespace ContourBar
         private volatile int height = UserSettings.LoadHeight();
         private volatile TaskbarBackdrop backdrop = UserSettings.LoadBackdrop();
         private volatile bool standardShape = UserSettings.LoadStandardShape();
-        private volatile string backdropStatus;
-        private string displayedBackdropStatus;
+        private volatile TextId backdropStatus;
+        private TextId displayedBackdropStatus;
         private bool radiusChanged;
         private bool heightChanged;
         private bool backdropChanged;
@@ -218,7 +218,7 @@ namespace ContourBar
                     settings = null;
                 };
                 settings.Show();
-                displayedBackdropStatus = null;
+                displayedBackdropStatus = TextId.None;
                 UpdateBackdropStatus();
             }
             if (settings.WindowState == FormWindowState.Minimized)
@@ -232,7 +232,7 @@ namespace ContourBar
 
         private void UpdateBackdropStatus()
         {
-            string current = backdropStatus;
+            TextId current = backdropStatus;
             if (settings == null || current == displayedBackdropStatus)
                 return;
             settings.SetBackdropStatus(current);
@@ -321,8 +321,8 @@ namespace ContourBar
                 using (var controller = new TaskbarController(log, message =>
                 {
                     backdropStatus = message;
-                    if (message != null)
-                        log(message);
+                    if (message != TextId.None)
+                        log(UiText.Get(message, UiLanguage.English));
                 }))
                 {
                     var events = new WaitHandle[] { stop, refresh };

@@ -14,7 +14,7 @@ namespace ContourBar
         private const string Release = "TranslucentTB-2026.4";
         private const string RunnerName = "TranslucentTB";
         private readonly int sessionId = Process.GetCurrentProcess().SessionId;
-        private readonly Action<string> report;
+        private readonly Action<TextId> report;
         private readonly string architecture;
         private readonly string runtimeDirectory, executable, configuration;
         private Process runner;
@@ -25,11 +25,11 @@ namespace ContourBar
         private bool writtenShowLine;
         private bool attempted;
         private bool stopping;
-        private string status;
+        private TextId status;
 
         internal bool NeedsCleanup { get { return stopping; } }
 
-        internal TaskbarBackdropEffect(Action<string> report)
+        internal TaskbarBackdropEffect(Action<TextId> report)
         {
             this.report = report;
             string machine = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432")
@@ -53,7 +53,7 @@ namespace ContourBar
                 requested = mode;
                 requestedShowLine = showLine;
                 attempted = false;
-                Report(null);
+                Report(TextId.None);
             }
 
             try
@@ -63,7 +63,7 @@ namespace ContourBar
                     bool wasStopping = stopping;
                     ReleaseRunner();
                     if (!showLine && !wasStopping)
-                        Report("Модуль фона завершился. Выберите режим повторно.");
+                        Report(TextId.HelperExited);
                 }
 
                 if (runner == null)
@@ -96,23 +96,23 @@ namespace ContourBar
                     if (FindRunnerWindow(runner.Id) != IntPtr.Zero)
                     {
                         starting = null;
-                        Report(null);
+                        Report(TextId.None);
                     }
                     else if (starting.ElapsedMilliseconds > 15000)
-                        Report("Модуль фона не запустился.");
+                        Report(TextId.HelperTimeout);
                 }
             }
             catch (UnauthorizedAccessException)
             {
-                Report("Нет доступа к файлам модуля фона.");
+                Report(TextId.HelperAccess);
             }
             catch (IOException)
             {
-                Report("Не удалось открыть файлы модуля фона.");
+                Report(TextId.HelperFiles);
             }
             catch (Win32Exception)
             {
-                Report("Не удалось запустить модуль фона.");
+                Report(TextId.HelperLaunch);
             }
         }
 
@@ -138,12 +138,12 @@ namespace ContourBar
                 return false;
             if (independentRunner)
             {
-                Report("Фоном управляет уже запущенный TranslucentTB.");
+                Report(TextId.ExternalHelper);
                 return false;
             }
             if (architecture == null)
             {
-                Report("Эффекты фона доступны на Windows x64 и ARM64.");
+                Report(TextId.UnsupportedArchitecture);
                 return false;
             }
             if (!File.Exists(Path.Combine(Environment.SystemDirectory, "msvcp140.dll")) ||
@@ -151,13 +151,13 @@ namespace ContourBar
                 !File.Exists(Path.Combine(Environment.SystemDirectory, "vcruntime140.dll")) ||
                 !File.Exists(Path.Combine(Environment.SystemDirectory, "vcruntime140_1.dll")))
             {
-                Report("Для эффектов фона нужен Microsoft Visual C++ v14.");
+                Report(TextId.MissingVisualCpp);
                 return false;
             }
             if (!HasFramework("Microsoft.VCLibs.140.00_8wekyb3d8bbwe", new Version(14, 0, 33519, 0)) ||
                 !HasFramework("Microsoft.UI.Xaml.2.8_8wekyb3d8bbwe", new Version(8, 2501, 31001, 0)))
             {
-                Report("Для эффектов фона нужны VCLibs и WinUI. Ссылки в README.");
+                Report(TextId.MissingFrameworks);
                 return false;
             }
             if (!PrepareRunner())
@@ -172,7 +172,7 @@ namespace ContourBar
             });
             if (runner == null)
             {
-                Report("Не удалось запустить модуль фона.");
+                Report(TextId.HelperLaunch);
                 return false;
             }
             starting = Stopwatch.StartNew();
@@ -233,7 +233,7 @@ namespace ContourBar
                 "TranslucentTB-portable-" + architecture + ".zip");
             if (!File.Exists(archive))
             {
-                Report("Файлы фона отсутствуют. Распакуйте архив целиком.");
+                Report(TextId.MissingBackdropFiles);
                 return false;
             }
             string expected = architecture == "arm64"
@@ -245,7 +245,7 @@ namespace ContourBar
                 string hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
                 if (hash != expected)
                 {
-                    Report("Архив модуля фона повреждён.");
+                    Report(TextId.InvalidBackdropArchive);
                     return false;
                 }
             }
@@ -293,7 +293,7 @@ namespace ContourBar
             writtenShowLine = showLine;
         }
 
-        private void Report(string message)
+        private void Report(TextId message)
         {
             if (message == status)
                 return;

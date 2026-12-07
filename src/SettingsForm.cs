@@ -23,10 +23,13 @@ namespace ContourBar
         private readonly Label radiusLabel;
         private readonly Label radiusValue;
         private readonly SettingsSlider heightSlider;
+        private readonly Label shapeHeading;
         private readonly Label heightLabel;
         private readonly Label heightValue;
         private readonly Label backdropLabel;
         private readonly SettingsCombo backdropSelector;
+        private readonly Label languageLabel;
+        private readonly LanguageSelector languageSelector;
         private readonly TableLayoutPanel backdropContent;
         private readonly TableLayoutPanel layout;
         private readonly RowStyle backdropCardRow;
@@ -38,6 +41,7 @@ namespace ContourBar
         private readonly SettingsButton closeButton;
         private readonly SettingsButton gitHubButton;
         private SettingsTheme theme;
+        private TextId backdropMessage;
         private bool updating;
 
         internal SettingsForm(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape,
@@ -53,11 +57,10 @@ namespace ContourBar
             Font = bodyFont;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "Настройки ContourBar";
             Icon = Program.AppIcon;
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
-            ClientSize = new Size(460, 446);
+            ClientSize = new Size(460, 503);
             MinimumSize = SizeFromClientSize(ClientSize);
 
             layout = new TableLayoutPanel
@@ -65,7 +68,7 @@ namespace ContourBar
                 Dock = DockStyle.Fill,
                 Padding = new Padding(20, 12, 20, 12),
                 ColumnCount = 1,
-                RowCount = 5
+                RowCount = 6
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 69F));
@@ -73,6 +76,7 @@ namespace ContourBar
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 179F));
             backdropCardRow = new RowStyle(SizeType.Absolute, 63F);
             layout.RowStyles.Add(backdropCardRow);
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 57F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             Controls.Add(layout);
 
@@ -103,7 +107,6 @@ namespace ContourBar
                 Name = "GitHubButton", AccessibleName = "GitHub", Image = gitHubMark,
                 Size = new Size(34, 34), Anchor = AnchorStyles.Right, Margin = Padding.Empty, FlatStyle = FlatStyle.Flat
             };
-            headerTips.SetToolTip(gitHubButton, "Открыть репозиторий ContourBar на GitHub");
             gitHubButton.Click += (sender, args) => OpenGitHub();
             header.Controls.Add(gitHubButton, 2, 0);
             layout.Controls.Add(header, 0, 0);
@@ -113,8 +116,6 @@ namespace ContourBar
             enabledToggle = new SettingsSwitch
             {
                 Name = "EnabledToggle",
-                AccessibleName = "Оформление панели задач",
-                Text = "Включить оформление",
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 UseVisualStyleBackColor = true,
@@ -125,12 +126,12 @@ namespace ContourBar
             TableLayoutPanel shape = AddCard(2, 6);
             foreach (int rowHeight in new[] { 25, 33, 25, 30, 25, 25 })
                 shape.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-            shape.Controls.Add(new Label { Text = "Форма панели", Font = sectionFont, Dock = DockStyle.Fill,
-                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
+            shapeHeading = new Label { Font = sectionFont, Dock = DockStyle.Fill,
+                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft };
+            shape.Controls.Add(shapeHeading, 0, 0);
             standardShapeToggle = new SettingsSwitch
             {
                 Name = "StandardShapeToggle",
-                Text = "Стандартная форма панели",
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 UseVisualStyleBackColor = true,
@@ -138,31 +139,20 @@ namespace ContourBar
             };
             shape.Controls.Add(standardShapeToggle, 0, 1);
 
-            radiusSlider = AddSlider(shape, 2, "Радиус скругления", "Radius", 0, UserSettings.MaxRadius,
+            radiusSlider = AddSlider(shape, 2, "Radius", 0, UserSettings.MaxRadius,
                 4, 2, out radiusLabel, out radiusValue);
-            heightSlider = AddSlider(shape, 4, "Высота панели", "Height", UserSettings.MinHeight,
+            heightSlider = AddSlider(shape, 4, "Height", UserSettings.MinHeight,
                 UserSettings.MaxHeight, 4, 3, out heightLabel, out heightValue);
 
             backdropContent = AddCard(3, 2);
             backdropContent.RowStyles.Add(new RowStyle(SizeType.Absolute, 45F));
             backdropStatusRow = new RowStyle(SizeType.Absolute, 0F);
             backdropContent.RowStyles.Add(backdropStatusRow);
-            var backdropRow = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                Margin = Padding.Empty,
-                ColumnCount = 2,
-                RowCount = 1,
-                TabIndex = 4
-            };
-            backdropRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            backdropRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180F));
-            backdropRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            TableLayoutPanel backdropRow = CreateChoiceRow(4);
             backdropContent.Controls.Add(backdropRow, 0, 0);
 
             backdropLabel = new Label
             {
-                Text = "Фон панели",
                 Font = sectionFont,
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
@@ -171,14 +161,12 @@ namespace ContourBar
             backdropSelector = new SettingsCombo
             {
                 Name = "BackdropSelector",
-                AccessibleName = "Фон панели",
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right,
                 Margin = Padding.Empty,
                 ItemHeight = 25,
                 TabIndex = 0
             };
-            backdropSelector.Items.AddRange(new object[] { "Системный", "Полупрозрачный", "Размытие" });
             backdropRow.Controls.Add(backdropLabel, 0, 0);
             backdropRow.Controls.Add(backdropSelector, 1, 0);
 
@@ -194,6 +182,16 @@ namespace ContourBar
             backdropContent.Controls.Add(backdropStatus, 0, 1);
             backdropContent.SizeChanged += (sender, args) => ResizeBackdropStatus();
 
+            TableLayoutPanel languageCard = AddCard(4, 1);
+            languageCard.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            TableLayoutPanel languageRow = CreateChoiceRow(5);
+            languageLabel = new Label { Font = sectionFont, Dock = DockStyle.Fill,
+                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft };
+            languageSelector = new LanguageSelector { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = Padding.Empty };
+            languageRow.Controls.Add(languageLabel, 0, 0);
+            languageRow.Controls.Add(languageSelector, 1, 0);
+            languageCard.Controls.Add(languageRow, 0, 0);
+
             var actions = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.RightToLeft,
@@ -203,12 +201,11 @@ namespace ContourBar
                 Padding = new Padding(0, 8, 0, 0),
                 TabIndex = 1
             };
-            layout.Controls.Add(actions, 0, 4);
+            layout.Controls.Add(actions, 0, 5);
 
             closeButton = new SettingsButton
             {
                 Name = "CloseSettings",
-                Text = "Закрыть",
                 Size = new Size(94, 36),
                 Margin = Padding.Empty,
                 FlatStyle = FlatStyle.Flat,
@@ -218,7 +215,6 @@ namespace ContourBar
             resetButton = new SettingsButton
             {
                 Name = "ResetSettings",
-                Text = "По умолчанию",
                 Size = new Size(133, 36),
                 Margin = new Padding(0, 0, 8, 0),
                 FlatStyle = FlatStyle.Flat,
@@ -268,8 +264,20 @@ namespace ContourBar
             };
 
             ApplyTheme();
+            ApplyLanguage();
             UpdateSettings(radius, height, backdrop, enabled, standardShape);
+            UiText.LanguageChanged += ApplyLanguage;
             ResumeLayout(true);
+        }
+
+        private static TableLayoutPanel CreateChoiceRow(int tabIndex)
+        {
+            var row = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty,
+                ColumnCount = 2, RowCount = 1, TabIndex = tabIndex };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180F));
+            row.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            return row;
         }
 
         private TableLayoutPanel AddCard(int row, int rows)
@@ -300,7 +308,7 @@ namespace ContourBar
             }
         }
 
-        private static SettingsSlider AddSlider(TableLayoutPanel content, int row, string caption, string name,
+        private static SettingsSlider AddSlider(TableLayoutPanel content, int row, string name,
             int minimum, int maximum, int largeChange, int tabIndex, out Label label, out Label value)
         {
             var header = new TableLayoutPanel
@@ -317,7 +325,6 @@ namespace ContourBar
 
             label = new Label
             {
-                Text = caption,
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -335,7 +342,6 @@ namespace ContourBar
             var slider = new SettingsSlider
             {
                 Name = name + "Slider",
-                AccessibleName = caption,
                 Minimum = minimum,
                 Maximum = maximum,
                 SmallChange = 1,
@@ -370,9 +376,10 @@ namespace ContourBar
             }
         }
 
-        internal void SetBackdropStatus(string message)
+        internal void SetBackdropStatus(TextId message)
         {
-            string text = string.IsNullOrWhiteSpace(message) ? string.Empty : message.Trim();
+            backdropMessage = message;
+            string text = UiText.Get(message);
             if (backdropStatus.Text == text)
                 return;
 
@@ -407,8 +414,8 @@ namespace ContourBar
 
         private void RefreshControls()
         {
-            radiusValue.Text = radiusSlider.Value + " пкс";
-            heightValue.Text = heightSlider.Value + " пкс";
+            radiusValue.Text = string.Format(UiText.Get(TextId.Pixels), radiusSlider.Value);
+            heightValue.Text = string.Format(UiText.Get(TextId.Pixels), heightSlider.Value);
             standardShapeToggle.Enabled = enabledToggle.Checked;
             bool compactControlsEnabled = enabledToggle.Checked && !standardShapeToggle.Checked;
             RefreshGeometryColors(compactControlsEnabled);
@@ -442,14 +449,50 @@ namespace ContourBar
                 surface.BackColor = theme.Surface;
             enabledToggle.Theme = standardShapeToggle.Theme = theme;
             radiusSlider.Theme = heightSlider.Theme = theme;
-            backdropSelector.Theme = theme;
-            backdropSelector.BackColor = theme.Surface;
-            backdropSelector.ForeColor = theme.Text;
+            backdropSelector.Theme = languageSelector.Theme = theme;
+            backdropSelector.BackColor = languageSelector.BackColor = theme.Surface;
+            backdropSelector.ForeColor = languageSelector.ForeColor = theme.Text;
             StyleButton(resetButton);
             StyleButton(closeButton);
             StyleButton(gitHubButton);
             if (IsHandleCreated)
                 theme.ApplyWindowFrame(Handle);
+            Invalidate(true);
+        }
+
+        private void ApplyLanguage()
+        {
+            updating = true;
+            SuspendLayout();
+            backdropSelector.BeginUpdate();
+            try
+            {
+                Text = UiText.Get(TextId.SettingsTitle);
+                headerTips.SetToolTip(gitHubButton, UiText.Get(TextId.GitHubTip));
+                enabledToggle.Text = UiText.Get(TextId.EnableAppearance);
+                enabledToggle.AccessibleName = UiText.Get(TextId.Appearance);
+                shapeHeading.Text = UiText.Get(TextId.Shape);
+                standardShapeToggle.Text = UiText.Get(TextId.StandardShape);
+                radiusSlider.AccessibleName = radiusLabel.Text = UiText.Get(TextId.Radius);
+                heightSlider.AccessibleName = heightLabel.Text = UiText.Get(TextId.Height);
+                backdropSelector.AccessibleName = backdropLabel.Text = UiText.Get(TextId.Backdrop);
+                languageLabel.Text = UiText.Get(TextId.Language);
+                languageSelector.ApplyLanguage();
+                closeButton.Text = UiText.Get(TextId.Close);
+                resetButton.Text = UiText.Get(TextId.Reset);
+                int index = Math.Max(0, backdropSelector.SelectedIndex);
+                backdropSelector.Items.Clear();
+                backdropSelector.Items.AddRange(new object[] { UiText.Get(TextId.SystemBackdrop), UiText.Get(TextId.Translucent), UiText.Get(TextId.Blur) });
+                backdropSelector.SelectedIndex = index;
+                SetBackdropStatus(backdropMessage);
+                RefreshControls();
+            }
+            finally
+            {
+                backdropSelector.EndUpdate();
+                updating = false;
+                ResumeLayout(true);
+            }
             Invalidate(true);
         }
 
@@ -461,7 +504,7 @@ namespace ContourBar
             }
             catch (Win32Exception)
             {
-                MessageBox.Show(this, "Не удалось открыть GitHub в браузере.", "ContourBar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, UiText.Get(TextId.GitHubUnavailable), "ContourBar", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -490,6 +533,8 @@ namespace ContourBar
 
         protected override void Dispose(bool disposing)
         {
+            if (disposing)
+                UiText.LanguageChanged -= ApplyLanguage;
             base.Dispose(disposing);
             if (disposing)
             {

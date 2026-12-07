@@ -44,7 +44,7 @@ foreach ($assembly in 'UIAutomationClient.dll', 'UIAutomationTypes.dll', 'Window
     $arguments += '/reference:' + (Join-Path $framework "WPF\$assembly")
 }
 foreach ($source in 'Native.cs', 'Program.cs', 'SettingsForm.cs', 'UserSettings.cs', 'TaskbarLayout.cs', 'TaskbarController.cs',
-    'TaskbarBackdropEffect.cs', 'SettingsTheme.cs', 'TrayMenu.cs', 'WelcomeForm.cs') {
+    'TaskbarBackdropEffect.cs', 'SettingsTheme.cs', 'TrayMenu.cs', 'WelcomeForm.cs', 'UiText.cs') {
     $arguments += Join-Path $PSScriptRoot $source
 }
 

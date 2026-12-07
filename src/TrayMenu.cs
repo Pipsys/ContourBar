@@ -17,15 +17,15 @@ namespace ContourBar
             AutoSize = false;
             ShowCheckMargin = false;
             ShowImageMargin = false;
-            Items.Add(new MenuAction("Настройки…", Glyph.Settings, openSettings));
-            Appearance = new MenuAction("Оформление панели задач", Glyph.Appearance, null)
+            Items.Add(new MenuAction(TextId.SettingsMenu, Glyph.Settings, openSettings));
+            Appearance = new MenuAction(TextId.Appearance, Glyph.Appearance, null)
             {
                 CheckOnClick = true,
                 Checked = true
             };
             Items.Add(Appearance);
             Items.Add(new ToolStripSeparator());
-            Items.Add(new MenuAction("Выход", Glyph.Exit, exit));
+            Items.Add(new MenuAction(TextId.Exit, Glyph.Exit, exit));
         }
 
         protected override void OnOpening(CancelEventArgs args)
@@ -42,6 +42,9 @@ namespace ContourBar
             {
                 item.Margin = Padding.Empty;
                 item.ForeColor = theme.Text;
+                var action = item as MenuAction;
+                if (action != null)
+                    action.Text = UiText.Get(action.Caption);
                 if (!(item is ToolStripSeparator))
                 {
                     item.AutoSize = false;
@@ -64,10 +67,12 @@ namespace ContourBar
 
         private sealed class MenuAction : ToolStripMenuItem
         {
+            internal readonly TextId Caption;
             internal readonly Glyph Icon;
 
-            internal MenuAction(string text, Glyph icon, Action run) : base(text)
+            internal MenuAction(TextId caption, Glyph icon, Action run) : base(UiText.Get(caption))
             {
+                Caption = caption;
                 Icon = icon;
                 if (run != null)
                     Click += (sender, args) => run();

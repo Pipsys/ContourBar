@@ -33,7 +33,7 @@ namespace ContourBar
         private uint foregroundProcessId;
         private bool foregroundIsFlyout;
 
-        internal TaskbarController(Action<string> log, Action<string> backdropStatus)
+        internal TaskbarController(Action<string> log, Action<TextId> backdropStatus)
         {
             this.log = log;
             backdrop = new TaskbarBackdropEffect(backdropStatus);

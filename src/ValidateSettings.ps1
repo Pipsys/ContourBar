@@ -147,7 +147,7 @@ namespace ContourSettingsValidation
 '@
 
 [void][ContourValidation.Native]::SetThreadDpiAwarenessContext([IntPtr](-4))
-$title = 'Настройки ContourBar'
+$titles = 'Настройки ContourBar', 'ContourBar Settings'
 
 function Wait-State([scriptblock]$Read, [scriptblock]$Accept, [string]$Failure) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -166,20 +166,20 @@ function Get-SettingsWindow([int]$ProcessId) {
     $welcome = [Windows.Automation.AutomationElement]::RootElement.FindFirst(
         [Windows.Automation.TreeScope]::Children, $welcomeCondition)
     if ($welcome -and -not $welcome.Current.IsOffscreen) {
-        Click-Control (Get-Control $welcome 'BUTTON' 'Продолжить')
+        Click-Control (Get-Control $welcome 'BUTTON' @('Продолжить', 'Continue'))
         return
     }
     $owner = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-    if ($owner -and $owner.MainWindowHandle -ne [IntPtr]::Zero -and $owner.MainWindowTitle -eq $title) {
+    if ($owner -and $owner.MainWindowHandle -ne [IntPtr]::Zero -and $owner.MainWindowTitle -in $titles) {
         [Windows.Automation.AutomationElement]::FromHandle($owner.MainWindowHandle)
     }
 }
 
-function Get-Control($Window, [string]$ClassName, [string]$Text = '') {
+function Get-Control($Window, [string]$ClassName, [string[]]$Text = @()) {
     $controls = $Window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
     $control = $controls | Where-Object {
         $_.Current.NativeWindowHandle -ne 0 -and $_.Current.ClassName -like "WindowsForms10.$ClassName.*" -and
-            (-not $Text -or $_.Current.Name -eq $Text)
+            (-not $Text -or $_.Current.Name -in $Text)
     } | Select-Object -First 1
     if ($null -eq $control) { throw "Could not find settings control $ClassName $Text." }
     [IntPtr]$control.Current.NativeWindowHandle
@@ -289,7 +289,7 @@ try {
     $report.Tests.SettingsWindowOpens = $true
     $slider = Get-TrackBar $window 0 20
     $heightSlider = Get-TrackBar $window 36 48
-    $toggle = Get-Control $window 'BUTTON' 'Включить оформление'
+    $toggle = Get-Control $window 'BUTTON' @('Включить оформление', 'Enable taskbar styling')
     if ((Read-TrackBar $slider 0x400) -ne 14) { throw 'The default radius in the settings window differs from 14.' }
     if ((Read-TrackBar $heightSlider 0x400) -ne 40) { throw 'The default height in the settings window differs from 40.' }
     $report.Samples.Default = Wait-State { Read-Shape } {
@@ -393,7 +393,7 @@ try {
 
     $slider = Get-TrackBar $window 0 20
     $heightSlider = Get-TrackBar $window 36 48
-    $reset = Get-Control $window 'BUTTON' 'По умолчанию'
+    $reset = Get-Control $window 'BUTTON' @('По умолчанию', 'Reset to defaults')
     Click-Control $reset
     $report.Samples.Reset = Wait-State { Read-Shape } {
         param($s)

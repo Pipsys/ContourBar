@@ -12,9 +12,10 @@ namespace ContourBar
         private readonly Font headingFont = new Font("Segoe UI", 21F, FontStyle.Bold);
         private readonly Font featureFont = new Font("Segoe UI", 11F, FontStyle.Bold);
         private readonly Bitmap art;
-        private readonly Label description;
+        private readonly Label introHeading, description, languageLabel;
         private readonly WelcomeFeature shape, backdrop;
         private readonly SettingsButton continueButton, exitButton;
+        private readonly LanguageSelector languageSelector;
         private SettingsTheme theme;
 
         internal WelcomeForm()
@@ -56,14 +57,15 @@ namespace ContourBar
             introduction.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             introduction.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
             introduction.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            introduction.Controls.Add(new Label
+            introHeading = new Label
             {
-                Name = "WelcomeTitle", Text = "Добро пожаловать в ContourBar", Font = headingFont,
+                Name = "WelcomeTitle", Font = headingFont,
                 Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft
-            }, 0, 0);
+            };
+            introduction.Controls.Add(introHeading, 0, 0);
             description = new Label
             {
-                Text = "Настройте внешний вид панели задач Windows 11.", Dock = DockStyle.Fill,
+                Dock = DockStyle.Fill,
                 Margin = Padding.Empty, TextAlign = ContentAlignment.TopLeft
             };
             introduction.Controls.Add(description, 0, 1);
@@ -73,17 +75,34 @@ namespace ContourBar
             features.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             features.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             features.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            shape = new WelcomeFeature("Форма панели", "Настройте скругление, высоту и ширину панели задач.", featureFont)
+            shape = new WelcomeFeature(featureFont)
             {
                 Margin = new Padding(0, 0, 6, 8)
             };
-            backdrop = new WelcomeFeature("Фон панели", "Выберите системный фон, полупрозрачность или размытие.", featureFont)
+            backdrop = new WelcomeFeature(featureFont)
             {
                 Margin = new Padding(6, 0, 0, 8)
             };
             features.Controls.Add(shape, 0, 0);
             features.Controls.Add(backdrop, 1, 0);
             layout.Controls.Add(features, 0, 2);
+
+            var footer = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 2, RowCount = 1 };
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            var languageRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(0, 8, 0, 8), ColumnCount = 2, RowCount = 1, TabIndex = 1
+            };
+            languageRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            languageRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
+            languageRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            languageLabel = new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 12, 0) };
+            languageSelector = new LanguageSelector { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = Padding.Empty };
+            languageRow.Controls.Add(languageLabel, 0, 0);
+            languageRow.Controls.Add(languageSelector, 1, 0);
+            footer.Controls.Add(languageRow, 0, 0);
 
             var actions = new FlowLayoutPanel
             {
@@ -92,23 +111,39 @@ namespace ContourBar
             };
             continueButton = new SettingsButton
             {
-                Name = "ContinueWelcome", Text = "Продолжить", Primary = true, Size = new Size(132, 38),
+                Name = "ContinueWelcome", Primary = true, Size = new Size(132, 38),
                 DialogResult = DialogResult.OK, FlatStyle = FlatStyle.Flat, Margin = Padding.Empty, TabIndex = 0
             };
             exitButton = new SettingsButton
             {
-                Name = "ExitWelcome", Text = "Выйти", Size = new Size(92, 38), DialogResult = DialogResult.Cancel,
+                Name = "ExitWelcome", Size = new Size(92, 38), DialogResult = DialogResult.Cancel,
                 FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 0, 9, 0), TabIndex = 1
             };
             actions.Controls.Add(continueButton);
             actions.Controls.Add(exitButton);
-            layout.Controls.Add(actions, 0, 3);
+            footer.Controls.Add(actions, 1, 0);
+            layout.Controls.Add(footer, 0, 3);
             AcceptButton = continueButton;
             CancelButton = exitButton;
             ActiveControl = continueButton;
 
             ApplyTheme();
+            ApplyLanguage();
+            UiText.LanguageChanged += ApplyLanguage;
             ResumeLayout(true);
+        }
+
+        private void ApplyLanguage()
+        {
+            introHeading.Text = UiText.Get(TextId.Welcome);
+            description.Text = UiText.Get(TextId.WelcomeDescription);
+            shape.SetText(UiText.Get(TextId.Shape), UiText.Get(TextId.ShapeDescription));
+            backdrop.SetText(UiText.Get(TextId.Backdrop), UiText.Get(TextId.BackdropDescription));
+            languageLabel.Text = UiText.Get(TextId.Language);
+            languageSelector.ApplyLanguage();
+            continueButton.Text = UiText.Get(TextId.Continue);
+            exitButton.Text = UiText.Get(TextId.Exit);
+            Invalidate(true);
         }
 
         private void PaintHero(Graphics graphics, Rectangle bounds)
@@ -136,6 +171,9 @@ namespace ContourBar
             description.ForeColor = theme.Secondary;
             shape.ApplyTheme(theme);
             backdrop.ApplyTheme(theme);
+            languageSelector.Theme = theme;
+            languageSelector.BackColor = theme.Surface;
+            languageSelector.ForeColor = theme.Text;
             continueButton.Theme = exitButton.Theme = theme;
             continueButton.BackColor = theme.Accent;
             continueButton.ForeColor = theme.OnAccent;
@@ -163,6 +201,8 @@ namespace ContourBar
 
         protected override void Dispose(bool disposing)
         {
+            if (disposing)
+                UiText.LanguageChanged -= ApplyLanguage;
             base.Dispose(disposing);
             if (disposing)
             {
@@ -178,7 +218,7 @@ namespace ContourBar
             private readonly Label heading, text;
             private SettingsTheme theme;
 
-            internal WelcomeFeature(string title, string description, Font headingFont)
+            internal WelcomeFeature(Font headingFont)
             {
                 Dock = DockStyle.Fill;
                 Padding = new Padding(14, 11, 14, 9);
@@ -186,11 +226,17 @@ namespace ContourBar
                 layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
                 layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
                 layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-                heading = new Label { Text = title, Font = headingFont, Dock = DockStyle.Fill, Margin = Padding.Empty };
-                text = new Label { Text = description, Dock = DockStyle.Fill, Margin = Padding.Empty };
+                heading = new Label { Font = headingFont, Dock = DockStyle.Fill, Margin = Padding.Empty };
+                text = new Label { Dock = DockStyle.Fill, Margin = Padding.Empty };
                 layout.Controls.Add(heading, 0, 0);
                 layout.Controls.Add(text, 0, 1);
                 Controls.Add(layout);
+            }
+
+            internal void SetText(string title, string description)
+            {
+                heading.Text = title;
+                text.Text = description;
             }
 
             internal void ApplyTheme(SettingsTheme value)

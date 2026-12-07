@@ -254,7 +254,7 @@ namespace ContourBackdropValidation
                 {
                     var caption = new StringBuilder(128);
                     SendMessageText(window, 0x000D, (IntPtr)caption.Capacity, caption);
-                    if (caption.ToString() != "Продолжить")
+                    if (caption.ToString() != "Продолжить" && caption.ToString() != "Continue")
                         return true;
                     SendMessage(window, 0x00F5, IntPtr.Zero, IntPtr.Zero);
                     return false;
@@ -262,6 +262,8 @@ namespace ContourBackdropValidation
                 return IntPtr.Zero;
             }
             IntPtr settings = FindWindow(null, "Настройки ContourBar");
+            if (settings == IntPtr.Zero)
+                settings = FindWindow(null, "ContourBar Settings");
             if (settings == IntPtr.Zero || !IsWindowVisible(settings) || GetWindowThreadProcessId(settings, out owner) == 0 || owner != processId)
                 return IntPtr.Zero;
             IntPtr result = IntPtr.Zero;
@@ -271,7 +273,9 @@ namespace ContourBackdropValidation
                 GetClassName(window, name, name.Capacity);
                 if (name.ToString().IndexOf("COMBOBOX", StringComparison.OrdinalIgnoreCase) < 0)
                     return true;
-                if (ComboText(window, 0) != "Системный" || ComboText(window, 1) != "Полупрозрачный" || ComboText(window, 2) != "Размытие")
+                string system = ComboText(window, 0), translucent = ComboText(window, 1), blur = ComboText(window, 2);
+                if (!(system == "Системный" && translucent == "Полупрозрачный" && blur == "Размытие") &&
+                    !(system == "System" && translucent == "Translucent" && blur == "Blur"))
                     return true;
                 result = window;
                 return false;
