@@ -172,7 +172,7 @@ namespace ContourBar
             shape.ApplyTheme(theme);
             backdrop.ApplyTheme(theme);
             languageSelector.Theme = theme;
-            languageSelector.BackColor = theme.Surface;
+            languageSelector.BackColor = theme.Popup;
             languageSelector.ForeColor = theme.Text;
             continueButton.Theme = exitButton.Theme = theme;
             continueButton.BackColor = theme.Accent;

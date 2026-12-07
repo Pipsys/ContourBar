@@ -60,23 +60,24 @@ namespace ContourBar
             Icon = Program.AppIcon;
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
-            ClientSize = new Size(460, 503);
+            ClientSize = new Size(590, 510);
             MinimumSize = SizeFromClientSize(ClientSize);
 
             layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(20, 12, 20, 12),
+                Padding = new Padding(22, 14, 22, 14),
                 ColumnCount = 1,
-                RowCount = 6
+                RowCount = 7
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 69F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 57F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 179F));
-            backdropCardRow = new RowStyle(SizeType.Absolute, 63F);
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 156F));
+            backdropCardRow = new RowStyle(SizeType.Absolute, 58F);
             layout.RowStyles.Add(backdropCardRow);
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 57F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             Controls.Add(layout);
 
@@ -121,14 +122,17 @@ namespace ContourBar
                 UseVisualStyleBackColor = true,
                 TabIndex = 0
             };
-            general.Controls.Add(enabledToggle, 0, 0);
+            TableLayoutPanel generalRow = CreateSettingRow(SettingGlyph.Taskbar, 0);
+            generalRow.Controls.Add(enabledToggle, 1, 0);
+            generalRow.SetColumnSpan(enabledToggle, 2);
+            general.Controls.Add(generalRow, 0, 0);
 
-            TableLayoutPanel shape = AddCard(2, 6);
-            foreach (int rowHeight in new[] { 25, 33, 25, 30, 25, 25 })
-                shape.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
             shapeHeading = new Label { Font = sectionFont, Dock = DockStyle.Fill,
-                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft };
-            shape.Controls.Add(shapeHeading, 0, 0);
+                Margin = new Padding(2, 0, 0, 0), TextAlign = ContentAlignment.TopLeft };
+            layout.Controls.Add(shapeHeading, 0, 2);
+            TableLayoutPanel shape = AddCard(3, 3);
+            for (int row = 0; row < shape.RowCount; row++)
+                shape.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / shape.RowCount));
             standardShapeToggle = new SettingsSwitch
             {
                 Name = "StandardShapeToggle",
@@ -137,23 +141,25 @@ namespace ContourBar
                 UseVisualStyleBackColor = true,
                 TabIndex = 1
             };
-            shape.Controls.Add(standardShapeToggle, 0, 1);
+            TableLayoutPanel standardRow = CreateSettingRow(SettingGlyph.Window, 1);
+            standardRow.Controls.Add(standardShapeToggle, 1, 0);
+            standardRow.SetColumnSpan(standardShapeToggle, 2);
+            shape.Controls.Add(standardRow, 0, 0);
 
-            radiusSlider = AddSlider(shape, 2, "Radius", 0, UserSettings.MaxRadius,
+            radiusSlider = AddSlider(shape, 1, SettingGlyph.Corner, "Radius", 0, UserSettings.MaxRadius,
                 4, 2, out radiusLabel, out radiusValue);
-            heightSlider = AddSlider(shape, 4, "Height", UserSettings.MinHeight,
+            heightSlider = AddSlider(shape, 2, SettingGlyph.Height, "Height", UserSettings.MinHeight,
                 UserSettings.MaxHeight, 4, 3, out heightLabel, out heightValue);
 
-            backdropContent = AddCard(3, 2);
-            backdropContent.RowStyles.Add(new RowStyle(SizeType.Absolute, 45F));
+            backdropContent = AddCard(4, 2);
+            backdropContent.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
             backdropStatusRow = new RowStyle(SizeType.Absolute, 0F);
             backdropContent.RowStyles.Add(backdropStatusRow);
-            TableLayoutPanel backdropRow = CreateChoiceRow(4);
+            TableLayoutPanel backdropRow = CreateSettingRow(SettingGlyph.Backdrop, 4);
             backdropContent.Controls.Add(backdropRow, 0, 0);
 
             backdropLabel = new Label
             {
-                Font = sectionFont,
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -164,11 +170,10 @@ namespace ContourBar
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right,
                 Margin = Padding.Empty,
-                ItemHeight = 25,
                 TabIndex = 0
             };
-            backdropRow.Controls.Add(backdropLabel, 0, 0);
-            backdropRow.Controls.Add(backdropSelector, 1, 0);
+            backdropRow.Controls.Add(backdropLabel, 1, 0);
+            backdropRow.Controls.Add(backdropSelector, 2, 0);
 
             backdropStatus = new Label
             {
@@ -182,14 +187,14 @@ namespace ContourBar
             backdropContent.Controls.Add(backdropStatus, 0, 1);
             backdropContent.SizeChanged += (sender, args) => ResizeBackdropStatus();
 
-            TableLayoutPanel languageCard = AddCard(4, 1);
+            TableLayoutPanel languageCard = AddCard(5, 1);
             languageCard.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            TableLayoutPanel languageRow = CreateChoiceRow(5);
-            languageLabel = new Label { Font = sectionFont, Dock = DockStyle.Fill,
+            TableLayoutPanel languageRow = CreateSettingRow(SettingGlyph.Language, 5);
+            languageLabel = new Label { Dock = DockStyle.Fill,
                 Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft };
             languageSelector = new LanguageSelector { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = Padding.Empty };
-            languageRow.Controls.Add(languageLabel, 0, 0);
-            languageRow.Controls.Add(languageSelector, 1, 0);
+            languageRow.Controls.Add(languageLabel, 1, 0);
+            languageRow.Controls.Add(languageSelector, 2, 0);
             languageCard.Controls.Add(languageRow, 0, 0);
 
             var actions = new FlowLayoutPanel
@@ -201,7 +206,7 @@ namespace ContourBar
                 Padding = new Padding(0, 8, 0, 0),
                 TabIndex = 1
             };
-            layout.Controls.Add(actions, 0, 5);
+            layout.Controls.Add(actions, 0, 6);
 
             closeButton = new SettingsButton
             {
@@ -270,13 +275,26 @@ namespace ContourBar
             ResumeLayout(true);
         }
 
-        private static TableLayoutPanel CreateChoiceRow(int tabIndex)
+        private TableLayoutPanel CreateSettingRow(SettingGlyph glyph, int tabIndex, int rightWidth = 190, bool divider = false)
         {
             var row = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty,
-                ColumnCount = 2, RowCount = 1, TabIndex = tabIndex };
+                ColumnCount = 3, RowCount = 1, TabIndex = tabIndex };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34F));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180F));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, rightWidth));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            row.Controls.Add(new SettingGlyphView(glyph) { Dock = DockStyle.Fill, Margin = Padding.Empty }, 0, 0);
+            if (divider)
+            {
+                row.Paint += (sender, args) =>
+                {
+                    if (theme == null)
+                        return;
+                    using (var pen = new Pen(theme.Border))
+                        args.Graphics.DrawLine(pen, 0, 0, row.ClientSize.Width, 0);
+                };
+                row.Padding = new Padding(0, 1, 0, 0);
+            }
             return row;
         }
 
@@ -308,20 +326,22 @@ namespace ContourBar
             }
         }
 
-        private static SettingsSlider AddSlider(TableLayoutPanel content, int row, string name,
+        private SettingsSlider AddSlider(TableLayoutPanel content, int row, SettingGlyph glyph, string name,
             int minimum, int maximum, int largeChange, int tabIndex, out Label label, out Label value)
         {
-            var header = new TableLayoutPanel
+            TableLayoutPanel setting = CreateSettingRow(glyph, tabIndex, 227, true);
+            content.Controls.Add(setting, 0, row);
+            var controls = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 ColumnCount = 2,
                 RowCount = 1
             };
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            header.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            content.Controls.Add(header, 0, row);
+            controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 51F));
+            controls.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            setting.Controls.Add(controls, 2, 0);
 
             label = new Label
             {
@@ -332,12 +352,12 @@ namespace ContourBar
             value = new Label
             {
                 Name = name + "Value",
-                AutoSize = true,
-                Anchor = AnchorStyles.Right,
-                Margin = Padding.Empty
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                TextAlign = ContentAlignment.MiddleRight
             };
-            header.Controls.Add(label, 0, 0);
-            header.Controls.Add(value, 1, 0);
+            setting.Controls.Add(label, 1, 0);
+            controls.Controls.Add(value, 1, 0);
 
             var slider = new SettingsSlider
             {
@@ -348,11 +368,12 @@ namespace ContourBar
                 LargeChange = largeChange,
                 TickStyle = TickStyle.None,
                 AutoSize = false,
-                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Height = 32,
                 Margin = Padding.Empty,
-                TabIndex = tabIndex
+                TabIndex = 0
             };
-            content.Controls.Add(slider, 0, row + 1);
+            controls.Controls.Add(slider, 0, 0);
             return slider;
         }
 
@@ -450,7 +471,7 @@ namespace ContourBar
             enabledToggle.Theme = standardShapeToggle.Theme = theme;
             radiusSlider.Theme = heightSlider.Theme = theme;
             backdropSelector.Theme = languageSelector.Theme = theme;
-            backdropSelector.BackColor = languageSelector.BackColor = theme.Surface;
+            backdropSelector.BackColor = languageSelector.BackColor = theme.Popup;
             backdropSelector.ForeColor = languageSelector.ForeColor = theme.Text;
             StyleButton(resetButton);
             StyleButton(closeButton);

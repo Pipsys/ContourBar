@@ -12,21 +12,25 @@ namespace ContourBar
     {
         internal readonly bool Dark, HighContrast;
         internal readonly Color Canvas, Surface, Text, Secondary, Border, StrongBorder, Hover, Accent, OnAccent, Disabled;
+        internal readonly Color ControlFill, Popup, Selection;
 
         private SettingsTheme(bool dark, bool highContrast)
         {
             Dark = dark;
             HighContrast = highContrast;
-            Canvas = Pick(0xF3F3F3, 0x202020, SystemColors.Control);
-            Surface = Pick(0xFCFCFC, 0x2B2B2B, SystemColors.Window);
-            Text = Pick(0x1B1B1B, 0xF5F5F5, SystemColors.WindowText);
-            Secondary = Pick(0x555555, 0xC8C8C8, SystemColors.WindowText);
-            Border = Pick(0xE3E3E3, 0x3A3A3A, SystemColors.WindowFrame);
-            StrongBorder = Pick(0x777777, 0x969696, SystemColors.WindowFrame);
-            Hover = Pick(0xEEEEEE, 0x3B3B3B, SystemColors.Highlight);
-            Accent = Pick(0x005FB8, 0x60CDFF, SystemColors.Highlight);
-            OnAccent = Pick(0xFFFFFF, 0x10232E, SystemColors.HighlightText);
-            Disabled = Pick(0x717171, 0xA0A0A0, SystemColors.GrayText);
+            Canvas = Pick(0xF2F4F9, 0x1F2229, SystemColors.Control);
+            Surface = Pick(0xFCFDFF, 0x292E37, SystemColors.Window);
+            Text = Pick(0x1E2430, 0xF1F4FA, SystemColors.WindowText);
+            Secondary = Pick(0x525C6C, 0xBCC6D6, SystemColors.WindowText);
+            Border = Pick(0xDFE4ED, 0x3A424F, SystemColors.WindowFrame);
+            StrongBorder = Pick(0x767F8E, 0x8693A7, SystemColors.WindowFrame);
+            Hover = Pick(0xE8EEFA, 0x394351, SystemColors.Highlight);
+            Accent = Pick(0x1B5CBD, 0x95C9FF, SystemColors.Highlight);
+            OnAccent = Pick(0xFFFFFF, 0x14263B, SystemColors.HighlightText);
+            Disabled = Pick(0x697183, 0x9DA6B7, SystemColors.GrayText);
+            ControlFill = Pick(0xF6F8FD, 0x323A46, SystemColors.Window);
+            Popup = Pick(0xFFFFFF, 0x262B34, SystemColors.Window);
+            Selection = Pick(0xEEF2F8, 0x313945, SystemColors.Highlight);
         }
 
         internal static SettingsTheme Read()
@@ -47,6 +51,14 @@ namespace ContourBar
             const int ImmersiveDarkMode = 20;
             int enabled = Dark ? 1 : 0;
             DwmSetWindowAttribute(window, ImmersiveDarkMode, ref enabled, sizeof(int));
+        }
+
+        internal static Color Blend(Color fill, Color tint, float amount)
+        {
+            return Color.FromArgb(
+                fill.R + (int)Math.Round((tint.R - fill.R) * amount),
+                fill.G + (int)Math.Round((tint.G - fill.G) * amount),
+                fill.B + (int)Math.Round((tint.B - fill.B) * amount));
         }
 
         internal static void PaintRounded(Graphics graphics, Rectangle bounds, int radius, Color fill, Color border)
@@ -85,6 +97,71 @@ namespace ContourBar
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    }
+
+    internal enum SettingGlyph { Taskbar, Window, Corner, Height, Backdrop, Language }
+
+    internal sealed class SettingGlyphView : Control
+    {
+        private readonly SettingGlyph glyph;
+
+        internal SettingGlyphView(SettingGlyph glyph)
+        {
+            this.glyph = glyph;
+            TabStop = false;
+            SetStyle(ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+        }
+
+        protected override void OnPaint(PaintEventArgs args)
+        {
+            base.OnPaint(args);
+            float scale = LogicalToDeviceUnits(18) / 18F;
+            Graphics graphics = args.Graphics;
+            GraphicsState state = graphics.Save();
+            graphics.TranslateTransform(0, (Height - 18 * scale) / 2F);
+            graphics.ScaleTransform(scale, scale);
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(ForeColor, 1.25F))
+            {
+                pen.StartCap = pen.EndCap = LineCap.Round;
+                pen.LineJoin = LineJoin.Round;
+                switch (glyph)
+                {
+                    case SettingGlyph.Taskbar:
+                        using (GraphicsPath outline = SettingsTheme.RoundedPath(new Rectangle(1, 3, 16, 12), 3))
+                            graphics.DrawPath(pen, outline);
+                        graphics.DrawLine(pen, 1, 11, 17, 11);
+                        break;
+                    case SettingGlyph.Window:
+                        graphics.DrawRectangle(pen, 2F, 3F, 14F, 12F);
+                        graphics.DrawLine(pen, 2, 6, 16, 6);
+                        break;
+                    case SettingGlyph.Corner:
+                        graphics.DrawLine(pen, 3, 13, 3, 8);
+                        graphics.DrawArc(pen, 3, 3, 10, 10, 180, 90);
+                        graphics.DrawLine(pen, 8, 3, 15, 3);
+                        break;
+                    case SettingGlyph.Height:
+                        graphics.DrawLine(pen, 9, 2, 9, 16);
+                        graphics.DrawLines(pen, new[] { new Point(6, 5), new Point(9, 2), new Point(12, 5) });
+                        graphics.DrawLines(pen, new[] { new Point(6, 13), new Point(9, 16), new Point(12, 13) });
+                        break;
+                    case SettingGlyph.Backdrop:
+                        using (GraphicsPath outline = SettingsTheme.RoundedPath(new Rectangle(2, 3, 14, 12), 3))
+                            graphics.DrawPath(pen, outline);
+                        graphics.DrawLine(pen, 5, 12, 12, 5);
+                        graphics.DrawLine(pen, 9, 13, 14, 8);
+                        break;
+                    case SettingGlyph.Language:
+                        graphics.DrawEllipse(pen, 2, 2, 14, 14);
+                        graphics.DrawEllipse(pen, 6, 2, 6, 14);
+                        graphics.DrawLine(pen, 2, 9, 16, 9);
+                        break;
+                }
+            }
+            graphics.Restore(state);
+        }
     }
 
     internal sealed class SettingsSwitch : CheckBox
@@ -191,8 +268,41 @@ namespace ContourBar
 
     internal sealed class SettingsButton : Button
     {
+        private bool hovered;
+
         internal SettingsTheme Theme { get; set; }
         internal bool Primary { get; set; }
+
+        internal SettingsButton()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+        }
+
+        protected override void OnMouseEnter(EventArgs args)
+        {
+            base.OnMouseEnter(args);
+            SetHovered(true);
+        }
+
+        protected override void OnMouseLeave(EventArgs args)
+        {
+            base.OnMouseLeave(args);
+            SetHovered(false);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs args)
+        {
+            base.OnMouseMove(args);
+            SetHovered(ClientRectangle.Contains(args.Location));
+        }
+
+        private void SetHovered(bool value)
+        {
+            if (hovered == value)
+                return;
+            hovered = value;
+            Invalidate();
+        }
 
         protected override void OnPaint(PaintEventArgs args)
         {
@@ -202,14 +312,14 @@ namespace ContourBar
                 return;
             }
 
-            bool hover = Enabled && ClientRectangle.Contains(PointToClient(MousePosition));
-            Color fill = Primary ? Theme.Accent : Theme.Surface;
-            if (hover)
-                fill = Primary ? ControlPaint.Dark(Theme.Accent, 0.1F) : Theme.Hover;
-            Color outline = Primary ? Theme.Accent : Enabled ? Theme.StrongBorder : Theme.Border;
-            Color text = !Enabled ? Theme.Disabled : Primary ? Theme.OnAccent : Theme.Text;
-            args.Graphics.Clear(Theme.Canvas);
-            SettingsTheme.PaintRounded(args.Graphics, Rectangle.Inflate(ClientRectangle, -1, -1), LogicalToDeviceUnits(5), fill, outline);
+            bool accented = Primary && Enabled;
+            Color fill = accented ? Theme.Accent : Theme.ControlFill;
+            Color text = !Enabled ? Theme.Disabled : accented ? Theme.OnAccent : Theme.Text;
+            if (hovered && Enabled && !Theme.HighContrast)
+                fill = SettingsTheme.Blend(fill, text, 0.065F);
+            args.Graphics.Clear(Parent == null ? Theme.Canvas : Parent.BackColor);
+            SettingsTheme.PaintRounded(args.Graphics, Rectangle.Inflate(ClientRectangle, -1, -1), LogicalToDeviceUnits(5), fill,
+                Theme.HighContrast ? Theme.StrongBorder : Color.Transparent);
             if (Image == null)
                 TextRenderer.DrawText(args.Graphics, Text, Font, ClientRectangle, text,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
@@ -236,54 +346,193 @@ namespace ContourBar
 
     internal class SettingsCombo : ComboBox
     {
-        internal SettingsTheme Theme { get; set; }
+        private SettingsTheme theme;
+        private bool hovered;
+        private int selectedOnOpen = -1;
+
+        internal SettingsTheme Theme
+        {
+            get { return theme; }
+            set
+            {
+                theme = value;
+                SetStyle(ControlStyles.UserPaint, theme != null && !theme.HighContrast);
+                Invalidate();
+            }
+        }
 
         internal SettingsCombo()
         {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             DrawMode = DrawMode.OwnerDrawFixed;
             FlatStyle = FlatStyle.Flat;
             DropDownStyle = ComboBoxStyle.DropDownList;
+            ItemHeight = 28;
         }
 
         protected override void OnDrawItem(DrawItemEventArgs args)
         {
             if (args.Index < 0 || Theme == null)
                 return;
-            bool selected = (args.State & DrawItemState.Selected) != 0;
-            Color fill = selected ? Theme.HighContrast ? SystemColors.Highlight : Theme.Hover : Theme.Surface;
-            Color text = selected && Theme.HighContrast ? SystemColors.HighlightText : Theme.Text;
+            bool editing = (args.State & DrawItemState.ComboBoxEdit) != 0;
+            if (editing && !Theme.HighContrast)
+                return;
+            bool highlighted = (args.State & DrawItemState.Selected) != 0;
+            bool chosen = !editing && args.Index == selectedOnOpen;
+            Color fill = Theme.HighContrast && highlighted ? SystemColors.Highlight : editing ? Theme.ControlFill : Theme.Popup;
+            Color text = highlighted && Theme.HighContrast ? SystemColors.HighlightText : Theme.Text;
             using (var brush = new SolidBrush(fill))
                 args.Graphics.FillRectangle(brush, args.Bounds);
-            Rectangle bounds = Rectangle.Inflate(args.Bounds, -LogicalToDeviceUnits(10), 0);
+            int inset = LogicalToDeviceUnits(4);
+            if (!editing && !Theme.HighContrast && (highlighted || chosen))
+            {
+                Rectangle highlight = Rectangle.Inflate(args.Bounds, -inset, -LogicalToDeviceUnits(2));
+                Color rowFill = chosen ? Theme.Selection : SettingsTheme.Blend(Theme.Popup, Theme.Text, 0.055F);
+                SettingsTheme.PaintRounded(args.Graphics, highlight, LogicalToDeviceUnits(5), rowFill, Color.Transparent);
+                if (chosen)
+                {
+                    int marker = LogicalToDeviceUnits(2), height = LogicalToDeviceUnits(12);
+                    var indicator = new Rectangle(highlight.Left + LogicalToDeviceUnits(2), args.Bounds.Top + (args.Bounds.Height - height) / 2, marker, height);
+                    Color ink = SettingsTheme.Blend(rowFill, Theme.Accent, 0.7F);
+                    SettingsTheme.PaintRounded(args.Graphics, indicator, marker / 2, ink, Color.Transparent);
+                }
+            }
+            Rectangle bounds = Rectangle.Inflate(args.Bounds, -LogicalToDeviceUnits(editing ? 10 : 15), 0);
             TextRenderer.DrawText(args.Graphics, GetItemText(Items[args.Index]), Font, bounds, text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            if (selected && Theme.HighContrast)
+            if (highlighted && Theme.HighContrast)
                 args.DrawFocusRectangle();
         }
 
-        protected override void WndProc(ref Message message)
+        protected override void OnDropDown(EventArgs args)
         {
-            base.WndProc(ref message);
-            const int Paint = 0x000F;
-            if (message.Msg != Paint || Theme == null || Theme.HighContrast)
+            // The native list moves its tentative selection while the pointer crosses items.
+            selectedOnOpen = SelectedIndex;
+            hovered = false;
+            RoundDropDown();
+            base.OnDropDown(args);
+            Invalidate();
+        }
+
+        protected override void OnDropDownClosed(EventArgs args)
+        {
+            base.OnDropDownClosed(args);
+            // The list can take mouse capture without sending a leave event to the field.
+            hovered = ClientRectangle.Contains(PointToClient(MousePosition));
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs args)
+        {
+            base.OnMouseEnter(args);
+            SetHovered(true);
+        }
+
+        protected override void OnMouseLeave(EventArgs args)
+        {
+            base.OnMouseLeave(args);
+            SetHovered(false);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs args)
+        {
+            base.OnMouseMove(args);
+            SetHovered(ClientRectangle.Contains(args.Location));
+        }
+
+        private void SetHovered(bool value)
+        {
+            if (hovered == value)
+                return;
+            hovered = value;
+            Invalidate();
+        }
+
+        protected override void OnSelectedIndexChanged(EventArgs args)
+        {
+            base.OnSelectedIndexChanged(args);
+            Invalidate();
+        }
+
+        protected override void OnGotFocus(EventArgs args)
+        {
+            base.OnGotFocus(args);
+            Invalidate();
+        }
+
+        protected override void OnLostFocus(EventArgs args)
+        {
+            base.OnLostFocus(args);
+            Invalidate();
+        }
+
+        private void RoundDropDown()
+        {
+            if (Theme == null)
                 return;
 
-            using (Graphics graphics = Graphics.FromHwnd(Handle))
+            var info = new ComboBoxInfo { Size = Marshal.SizeOf(typeof(ComboBoxInfo)) };
+            Native.Rect bounds;
+            if (!GetComboBoxInfo(Handle, ref info) || !Native.GetWindowRect(info.List, out bounds))
+                return;
+            if (Theme.HighContrast)
             {
-                graphics.Clear(Parent.BackColor);
-                SettingsTheme.PaintRounded(graphics, Rectangle.Inflate(ClientRectangle, -1, -1), LogicalToDeviceUnits(5),
-                    Theme.Surface, Focused ? Theme.Accent : Theme.StrongBorder);
-                Color color = Enabled ? Theme.Text : Theme.Disabled;
-                Rectangle text = new Rectangle(LogicalToDeviceUnits(10), 0, Math.Max(0, Width - LogicalToDeviceUnits(34)), Height);
-                TextRenderer.DrawText(graphics, Text, Font, text, color,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-                int x = Width - LogicalToDeviceUnits(15), y = Height / 2;
-                int halfWidth = LogicalToDeviceUnits(4), halfHeight = LogicalToDeviceUnits(2);
-                graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var pen = new Pen(color, LogicalToDeviceUnits(1)))
-                    graphics.DrawLines(pen, new[] { new Point(x - halfWidth, y - halfHeight), new Point(x, y + halfHeight), new Point(x + halfWidth, y - halfHeight) });
+                Native.SetWindowRgn(info.List, IntPtr.Zero, false);
+                return;
             }
+
+            // Prepare the hidden list before Windows takes its slide-open snapshot.
+            var origin = Point.Empty;
+            if (!ClientToScreen(info.List, ref origin))
+                return;
+            int leftInset = origin.X - bounds.Left, topInset = origin.Y - bounds.Top;
+            int diameter = LogicalToDeviceUnits(12);
+            IntPtr region = Native.CreateRoundRectRgn(leftInset, topInset, bounds.Right - bounds.Left - leftInset,
+                bounds.Bottom - bounds.Top - topInset, diameter, diameter);
+            if (region != IntPtr.Zero && Native.SetWindowRgn(info.List, region, false) == 0)
+                Native.DeleteObject(region);
         }
+
+        protected override void OnPaint(PaintEventArgs args)
+        {
+            if (Theme == null || Theme.HighContrast)
+            {
+                base.OnPaint(args);
+                return;
+            }
+
+            Graphics graphics = args.Graphics;
+            graphics.Clear(Parent == null ? Theme.Canvas : Parent.BackColor);
+            bool open = DroppedDown;
+            Color fill = Enabled && (hovered || open) ? SettingsTheme.Blend(Theme.ControlFill, Theme.Text, 0.055F) : Theme.ControlFill;
+            SettingsTheme.PaintRounded(graphics, Rectangle.Inflate(ClientRectangle, -1, -1), LogicalToDeviceUnits(5), fill, Color.Transparent);
+            Color color = Enabled ? Theme.Text : Theme.Disabled;
+            Rectangle text = new Rectangle(LogicalToDeviceUnits(10), 0, Math.Max(0, Width - LogicalToDeviceUnits(34)), Height);
+            TextRenderer.DrawText(graphics, Text, Font, text, color,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            int x = Width - LogicalToDeviceUnits(15), y = Height / 2;
+            int halfWidth = LogicalToDeviceUnits(4), halfHeight = LogicalToDeviceUnits(2);
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(color, LogicalToDeviceUnits(1)))
+                graphics.DrawLines(pen, new[] { new Point(x - halfWidth, y - halfHeight), new Point(x, y + halfHeight), new Point(x + halfWidth, y - halfHeight) });
+            if (Focused && ShowFocusCues && !open)
+                ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(ClientRectangle, -4, -4), color, fill);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ComboBoxInfo
+        {
+            internal int Size;
+            internal Native.Rect Item, Button;
+            internal uint ButtonState;
+            internal IntPtr Combo, Edit, List;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetComboBoxInfo(IntPtr window, ref ComboBoxInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern bool ClientToScreen(IntPtr window, ref Point point);
     }
 
     internal sealed class LanguageSelector : SettingsCombo
@@ -293,7 +542,6 @@ namespace ContourBar
         internal LanguageSelector()
         {
             Name = "LanguageSelector";
-            ItemHeight = 25;
             ApplyLanguage();
         }
 
