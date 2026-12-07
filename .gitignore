@@ -1,0 +1,27 @@
+# Build, package and Windows Sandbox output
+/dist/
+/sandbox-results/
+bin/
+obj/
+artifacts/
+TestResults/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.wsb
+*.log
+*.tmp
+
+# Local development settings and credentials
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.env
+.env.*
+*.pfx
+*.p12
+Thumbs.db
+Desktop.ini

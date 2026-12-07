@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+
+namespace ContourBar
+{
+    internal sealed class SettingsForm : Form
+    {
+        private const string GitHubUrl = "https://github.com/Pipsys/ContourBar";
+        private readonly Font bodyFont;
+        private readonly Font headingFont;
+        private readonly Font sectionFont;
+        private readonly Bitmap logo;
+        private readonly Bitmap gitHubMark;
+        private readonly ToolTip headerTips = new ToolTip();
+        private readonly SettingsSwitch enabledToggle;
+        private readonly SettingsSwitch standardShapeToggle;
+        private readonly SettingsSlider radiusSlider;
+        private readonly Label radiusLabel;
+        private readonly Label radiusValue;
+        private readonly SettingsSlider heightSlider;
+        private readonly Label heightLabel;
+        private readonly Label heightValue;
+        private readonly Label backdropLabel;
+        private readonly SettingsCombo backdropSelector;
+        private readonly TableLayoutPanel backdropContent;
+        private readonly TableLayoutPanel layout;
+        private readonly RowStyle backdropCardRow;
+        private readonly List<TableLayoutPanel> surfaces = new List<TableLayoutPanel>();
+        private readonly List<Panel> cardFrames = new List<Panel>();
+        private readonly RowStyle backdropStatusRow;
+        private readonly Label backdropStatus;
+        private readonly SettingsButton resetButton;
+        private readonly SettingsButton closeButton;
+        private readonly SettingsButton gitHubButton;
+        private SettingsTheme theme;
+        private bool updating;
+
+        internal SettingsForm(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape,
+            Action<int> changeRadius, Action<int> changeHeight, Action<TaskbarBackdrop> changeBackdrop,
+            Action<bool> changeEnabled, Action<bool> changeStandardShape)
+        {
+            SuspendLayout();
+            DoubleBuffered = true;
+
+            bodyFont = new Font("Segoe UI", 10F);
+            headingFont = new Font(bodyFont.FontFamily, 20F, FontStyle.Bold);
+            sectionFont = new Font(bodyFont.FontFamily, 10F, FontStyle.Bold);
+            Font = bodyFont;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Text = "Настройки ContourBar";
+            Icon = Program.AppIcon;
+            StartPosition = FormStartPosition.CenterScreen;
+            MaximizeBox = false;
+            ClientSize = new Size(460, 446);
+            MinimumSize = SizeFromClientSize(ClientSize);
+
+            layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(20, 12, 20, 12),
+                ColumnCount = 1,
+                RowCount = 5
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 69F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 57F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 179F));
+            backdropCardRow = new RowStyle(SizeType.Absolute, 63F);
+            layout.RowStyles.Add(backdropCardRow);
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            Controls.Add(layout);
+
+            var header = new TableLayoutPanel
+            {
+                ColumnCount = 3, RowCount = 1, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 9)
+            };
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 57F));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38F));
+            header.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            using (Stream image = typeof(SettingsForm).Assembly.GetManifestResourceStream("ContourBar.Logo"))
+            using (var source = new Bitmap(image))
+                logo = new Bitmap(source);
+            var logoView = new PictureBox
+            {
+                Image = logo, Size = new Size(49, 49), SizeMode = PictureBoxSizeMode.Zoom,
+                Margin = Padding.Empty, Anchor = AnchorStyles.Left
+            };
+            header.Controls.Add(logoView, 0, 0);
+            header.Controls.Add(new Label { Text = "ContourBar", Font = headingFont, Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 4), TextAlign = ContentAlignment.MiddleLeft }, 1, 0);
+            using (Stream image = typeof(SettingsForm).Assembly.GetManifestResourceStream("ContourBar.GitHubMark"))
+            using (var source = new Bitmap(image))
+                gitHubMark = new Bitmap(source);
+            gitHubButton = new SettingsButton
+            {
+                Name = "GitHubButton", AccessibleName = "GitHub", Image = gitHubMark,
+                Size = new Size(34, 34), Anchor = AnchorStyles.Right, Margin = Padding.Empty, FlatStyle = FlatStyle.Flat
+            };
+            headerTips.SetToolTip(gitHubButton, "Открыть репозиторий ContourBar на GitHub");
+            gitHubButton.Click += (sender, args) => OpenGitHub();
+            header.Controls.Add(gitHubButton, 2, 0);
+            layout.Controls.Add(header, 0, 0);
+
+            TableLayoutPanel general = AddCard(1, 1);
+            general.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            enabledToggle = new SettingsSwitch
+            {
+                Name = "EnabledToggle",
+                AccessibleName = "Оформление панели задач",
+                Text = "Включить оформление",
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                UseVisualStyleBackColor = true,
+                TabIndex = 0
+            };
+            general.Controls.Add(enabledToggle, 0, 0);
+
+            TableLayoutPanel shape = AddCard(2, 6);
+            foreach (int rowHeight in new[] { 25, 33, 25, 30, 25, 25 })
+                shape.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
+            shape.Controls.Add(new Label { Text = "Форма панели", Font = sectionFont, Dock = DockStyle.Fill,
+                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
+            standardShapeToggle = new SettingsSwitch
+            {
+                Name = "StandardShapeToggle",
+                Text = "Стандартная форма панели",
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                UseVisualStyleBackColor = true,
+                TabIndex = 1
+            };
+            shape.Controls.Add(standardShapeToggle, 0, 1);
+
+            radiusSlider = AddSlider(shape, 2, "Радиус скругления", "Radius", 0, UserSettings.MaxRadius,
+                4, 2, out radiusLabel, out radiusValue);
+            heightSlider = AddSlider(shape, 4, "Высота панели", "Height", UserSettings.MinHeight,
+                UserSettings.MaxHeight, 4, 3, out heightLabel, out heightValue);
+
+            backdropContent = AddCard(3, 2);
+            backdropContent.RowStyles.Add(new RowStyle(SizeType.Absolute, 45F));
+            backdropStatusRow = new RowStyle(SizeType.Absolute, 0F);
+            backdropContent.RowStyles.Add(backdropStatusRow);
+            var backdropRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                ColumnCount = 2,
+                RowCount = 1,
+                TabIndex = 4
+            };
+            backdropRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            backdropRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180F));
+            backdropRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            backdropContent.Controls.Add(backdropRow, 0, 0);
+
+            backdropLabel = new Label
+            {
+                Text = "Фон панели",
+                Font = sectionFont,
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            backdropSelector = new SettingsCombo
+            {
+                Name = "BackdropSelector",
+                AccessibleName = "Фон панели",
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = Padding.Empty,
+                ItemHeight = 25,
+                TabIndex = 0
+            };
+            backdropSelector.Items.AddRange(new object[] { "Системный", "Полупрозрачный", "Размытие" });
+            backdropRow.Controls.Add(backdropLabel, 0, 0);
+            backdropRow.Controls.Add(backdropSelector, 1, 0);
+
+            backdropStatus = new Label
+            {
+                Name = "BackdropStatus",
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                TextAlign = ContentAlignment.TopLeft,
+                UseMnemonic = false,
+                Visible = false
+            };
+            backdropContent.Controls.Add(backdropStatus, 0, 1);
+            backdropContent.SizeChanged += (sender, args) => ResizeBackdropStatus();
+
+            var actions = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                Padding = new Padding(0, 8, 0, 0),
+                TabIndex = 1
+            };
+            layout.Controls.Add(actions, 0, 4);
+
+            closeButton = new SettingsButton
+            {
+                Name = "CloseSettings",
+                Text = "Закрыть",
+                Size = new Size(94, 36),
+                Margin = Padding.Empty,
+                FlatStyle = FlatStyle.Flat,
+                Primary = true,
+                TabIndex = 1
+            };
+            resetButton = new SettingsButton
+            {
+                Name = "ResetSettings",
+                Text = "По умолчанию",
+                Size = new Size(133, 36),
+                Margin = new Padding(0, 0, 8, 0),
+                FlatStyle = FlatStyle.Flat,
+                TabIndex = 0
+            };
+            actions.Controls.Add(closeButton);
+            actions.Controls.Add(resetButton);
+            CancelButton = closeButton;
+
+            closeButton.Click += (sender, args) => Close();
+            resetButton.Click += (sender, args) =>
+            {
+                radiusSlider.Value = UserSettings.DefaultRadius;
+                heightSlider.Value = UserSettings.DefaultHeight;
+                backdropSelector.SelectedIndex = (int)TaskbarBackdrop.System;
+                standardShapeToggle.Checked = false;
+            };
+            enabledToggle.CheckedChanged += (sender, args) =>
+            {
+                RefreshControls();
+                if (!updating)
+                    changeEnabled(enabledToggle.Checked);
+            };
+            standardShapeToggle.CheckedChanged += (sender, args) =>
+            {
+                RefreshControls();
+                if (!updating)
+                    changeStandardShape(standardShapeToggle.Checked);
+            };
+            radiusSlider.ValueChanged += (sender, args) =>
+            {
+                RefreshControls();
+                if (!updating)
+                    changeRadius(radiusSlider.Value);
+            };
+            heightSlider.ValueChanged += (sender, args) =>
+            {
+                RefreshControls();
+                if (!updating)
+                    changeHeight(heightSlider.Value);
+            };
+            backdropSelector.SelectedIndexChanged += (sender, args) =>
+            {
+                RefreshControls();
+                if (!updating && backdropSelector.SelectedIndex >= 0)
+                    changeBackdrop((TaskbarBackdrop)backdropSelector.SelectedIndex);
+            };
+
+            ApplyTheme();
+            UpdateSettings(radius, height, backdrop, enabled, standardShape);
+            ResumeLayout(true);
+        }
+
+        private TableLayoutPanel AddCard(int row, int rows)
+        {
+            var frame = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(15, 4, 15, 4) };
+            var content = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 1, RowCount = rows };
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            frame.Paint += (sender, args) =>
+            {
+                if (theme != null)
+                    SettingsTheme.PaintRounded(args.Graphics, Rectangle.Inflate(frame.ClientRectangle, -1, -1),
+                        LogicalToDeviceUnits(8), theme.Surface, theme.Border);
+            };
+            frame.Controls.Add(content);
+            layout.Controls.Add(frame, 0, row);
+            surfaces.Add(content);
+            cardFrames.Add(frame);
+            return content;
+        }
+
+        private sealed class CardPanel : Panel
+        {
+            internal CardPanel()
+            {
+                // Repaint the old rounded edge as well as the area exposed by the new bounds.
+                SetStyle(ControlStyles.ResizeRedraw, true);
+                DoubleBuffered = true;
+            }
+        }
+
+        private static SettingsSlider AddSlider(TableLayoutPanel content, int row, string caption, string name,
+            int minimum, int maximum, int largeChange, int tabIndex, out Label label, out Label value)
+        {
+            var header = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            header.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            content.Controls.Add(header, 0, row);
+
+            label = new Label
+            {
+                Text = caption,
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            value = new Label
+            {
+                Name = name + "Value",
+                AutoSize = true,
+                Anchor = AnchorStyles.Right,
+                Margin = Padding.Empty
+            };
+            header.Controls.Add(label, 0, 0);
+            header.Controls.Add(value, 1, 0);
+
+            var slider = new SettingsSlider
+            {
+                Name = name + "Slider",
+                AccessibleName = caption,
+                Minimum = minimum,
+                Maximum = maximum,
+                SmallChange = 1,
+                LargeChange = largeChange,
+                TickStyle = TickStyle.None,
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                TabIndex = tabIndex
+            };
+            content.Controls.Add(slider, 0, row + 1);
+            return slider;
+        }
+
+        internal void UpdateSettings(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape)
+        {
+            updating = true;
+            try
+            {
+                enabledToggle.Checked = enabled;
+                standardShapeToggle.Checked = standardShape;
+                radiusSlider.Value = Math.Max(radiusSlider.Minimum, Math.Min(radius, radiusSlider.Maximum));
+                heightSlider.Value = Math.Max(heightSlider.Minimum, Math.Min(height, heightSlider.Maximum));
+                int backdropIndex = (int)backdrop;
+                backdropSelector.SelectedIndex = backdropIndex >= 0 && backdropIndex < backdropSelector.Items.Count
+                    ? backdropIndex : (int)TaskbarBackdrop.System;
+                RefreshControls();
+            }
+            finally
+            {
+                updating = false;
+            }
+        }
+
+        internal void SetBackdropStatus(string message)
+        {
+            string text = string.IsNullOrWhiteSpace(message) ? string.Empty : message.Trim();
+            if (backdropStatus.Text == text)
+                return;
+
+            backdropStatus.Text = text;
+            backdropStatus.Visible = text.Length != 0;
+            ResizeBackdropStatus();
+        }
+
+        private void ResizeBackdropStatus()
+        {
+            int rowHeight = 0;
+            if (backdropStatus.Text.Length != 0)
+            {
+                int width = backdropContent.ClientSize.Width;
+                if (width <= 0)
+                    return;
+
+                rowHeight = TextRenderer.MeasureText(backdropStatus.Text, backdropStatus.Font,
+                    new Size(width, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + 2;
+            }
+
+            int change = rowHeight - (int)Math.Round(backdropStatusRow.Height);
+            if (change == 0)
+                return;
+
+            int height = Height + change;
+            backdropStatusRow.Height = rowHeight;
+            backdropCardRow.Height += change;
+            MinimumSize = new Size(MinimumSize.Width, MinimumSize.Height + change);
+            Height = Math.Max(height, MinimumSize.Height);
+        }
+
+        private void RefreshControls()
+        {
+            radiusValue.Text = radiusSlider.Value + " пкс";
+            heightValue.Text = heightSlider.Value + " пкс";
+            standardShapeToggle.Enabled = enabledToggle.Checked;
+            bool compactControlsEnabled = enabledToggle.Checked && !standardShapeToggle.Checked;
+            RefreshGeometryColors(compactControlsEnabled);
+            radiusSlider.Enabled = compactControlsEnabled;
+            heightSlider.Enabled = compactControlsEnabled;
+            backdropLabel.Enabled = enabledToggle.Checked;
+            backdropSelector.Enabled = enabledToggle.Checked;
+            resetButton.Enabled = enabledToggle.Checked &&
+                (radiusSlider.Value != UserSettings.DefaultRadius || heightSlider.Value != UserSettings.DefaultHeight ||
+                 backdropSelector.SelectedIndex != (int)TaskbarBackdrop.System || standardShapeToggle.Checked);
+        }
+
+        private void RefreshGeometryColors(bool enabled)
+        {
+            if (theme == null)
+                return;
+            radiusLabel.ForeColor = heightLabel.ForeColor = enabled ? theme.Text : theme.Disabled;
+            radiusValue.ForeColor = heightValue.ForeColor = enabled ? theme.Secondary : theme.Disabled;
+        }
+
+        private void ApplyTheme()
+        {
+            theme = SettingsTheme.Read();
+            BackColor = theme.Canvas;
+            ForeColor = theme.Text;
+            backdropStatus.ForeColor = theme.Secondary;
+            RefreshGeometryColors(enabledToggle.Checked && !standardShapeToggle.Checked);
+            foreach (Panel frame in cardFrames)
+                frame.BackColor = theme.Canvas;
+            foreach (TableLayoutPanel surface in surfaces)
+                surface.BackColor = theme.Surface;
+            enabledToggle.Theme = standardShapeToggle.Theme = theme;
+            radiusSlider.Theme = heightSlider.Theme = theme;
+            backdropSelector.Theme = theme;
+            backdropSelector.BackColor = theme.Surface;
+            backdropSelector.ForeColor = theme.Text;
+            StyleButton(resetButton);
+            StyleButton(closeButton);
+            StyleButton(gitHubButton);
+            if (IsHandleCreated)
+                theme.ApplyWindowFrame(Handle);
+            Invalidate(true);
+        }
+
+        private void OpenGitHub()
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(GitHubUrl) { UseShellExecute = true })) { }
+            }
+            catch (Win32Exception)
+            {
+                MessageBox.Show(this, "Не удалось открыть GitHub в браузере.", "ContourBar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private void StyleButton(SettingsButton button)
+        {
+            button.Theme = theme;
+            button.BackColor = button.Primary ? theme.Accent : theme.Surface;
+            button.ForeColor = button.Primary ? theme.OnAccent : theme.Text;
+            button.FlatAppearance.BorderColor = button.Primary ? theme.Accent : theme.StrongBorder;
+        }
+
+        protected override void OnHandleCreated(EventArgs args)
+        {
+            base.OnHandleCreated(args);
+            if (theme != null)
+                theme.ApplyWindowFrame(Handle);
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            base.WndProc(ref message);
+            const int SystemColorChange = 0x0015, SettingChange = 0x001A, ThemeChanged = 0x031A;
+            if (theme != null && !IsDisposed && (message.Msg == SystemColorChange || message.Msg == SettingChange || message.Msg == ThemeChanged))
+                BeginInvoke((MethodInvoker)(() => { if (!IsDisposed) ApplyTheme(); }));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                headerTips.Dispose();
+                gitHubMark.Dispose();
+                logo.Dispose();
+                sectionFont.Dispose();
+                headingFont.Dispose();
+                bodyFont.Dispose();
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+name: Windows build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Restore pinned background module
+        shell: powershell
+        run: .\src\Restore-Dependencies.ps1
+      - name: Compile ContourBar
+        shell: powershell
+        run: .\src\Build.ps1 -OutputDirectory .\dist\ContourBar
