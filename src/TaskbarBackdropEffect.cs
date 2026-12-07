@@ -46,7 +46,7 @@ namespace ContourBar
             configuration = Path.Combine(runtimeDirectory, "settings.json");
         }
 
-        internal void Update(TaskbarBackdrop mode, bool includesTopEdge = false)
+        internal void Update(TaskbarBackdrop mode, bool includesTopEdge = false, bool keepRunner = false)
         {
             bool showLine = mode == TaskbarBackdrop.System && !includesTopEdge;
             if (requested != mode || requestedShowLine != showLine)
@@ -85,7 +85,8 @@ namespace ContourBar
                         return;
                 }
 
-                if (showLine || stopping)
+                // Keep an existing helper ready to restore the effect after a maximized window.
+                if (stopping || (showLine && !keepRunner))
                 {
                     // The helper may still be starting. Keep observing it until graceful shutdown completes.
                     stopping = true;

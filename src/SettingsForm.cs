@@ -29,6 +29,7 @@ namespace ContourBar
         private readonly SettingsSwitch enabledToggle;
         private readonly SettingsSwitch startupToggle;
         private readonly SettingsSwitch standardShapeToggle;
+        private readonly SettingsSwitch maximizedToggle;
         private readonly SettingsSlider radiusSlider;
         private readonly Label radiusLabel;
         private readonly Label radiusValue;
@@ -54,9 +55,9 @@ namespace ContourBar
         private TextId backdropMessage;
         private bool updating;
 
-        internal SettingsForm(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape, bool startWithWindows,
+        internal SettingsForm(int radius, int height, TaskbarBackdrop backdrop, bool enabled, bool standardShape, bool startWithWindows, bool normalWhenMaximized,
             Action<int> changeRadius, Action<int> changeHeight, Action<TaskbarBackdrop> changeBackdrop,
-            Action<bool> changeEnabled, Action<bool> changeStandardShape, Func<bool, bool> changeStartup)
+            Action<bool> changeEnabled, Action<bool> changeStandardShape, Func<bool, bool> changeStartup, Action<bool> changeMaximized)
         {
             SuspendLayout();
             DoubleBuffered = true;
@@ -70,7 +71,7 @@ namespace ContourBar
             Icon = Program.AppIcon;
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
-            ClientSize = new Size(590, 554);
+            ClientSize = new Size(590, 598);
             MinimumSize = SizeFromClientSize(ClientSize);
 
             layout = new TableLayoutPanel
@@ -84,7 +85,7 @@ namespace ContourBar
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 106F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 156F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 200F));
             backdropCardRow = new RowStyle(SizeType.Absolute, 58F);
             layout.RowStyles.Add(backdropCardRow);
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
@@ -154,7 +155,7 @@ namespace ContourBar
             shapeHeading = new Label { Font = sectionFont, Dock = DockStyle.Fill,
                 Margin = new Padding(2, 0, 0, 0), TextAlign = ContentAlignment.TopLeft };
             layout.Controls.Add(shapeHeading, 0, 2);
-            TableLayoutPanel shape = AddCard(3, 3);
+            TableLayoutPanel shape = AddCard(3, 4);
             for (int row = 0; row < shape.RowCount; row++)
                 shape.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / shape.RowCount));
             standardShapeToggle = new SettingsSwitch
@@ -174,6 +175,16 @@ namespace ContourBar
                 4, 2, out radiusLabel, out radiusValue);
             heightSlider = AddSlider(shape, 2, SettingGlyph.Height, "Height", UserSettings.MinHeight,
                 UserSettings.MaxHeight, 4, 3, out heightLabel, out heightValue);
+
+            maximizedToggle = new SettingsSwitch
+            {
+                Name = "NormalWhenMaximizedToggle", Dock = DockStyle.Fill, Margin = Padding.Empty,
+                Checked = normalWhenMaximized, UseVisualStyleBackColor = true
+            };
+            TableLayoutPanel maximizedRow = CreateSettingRow(SettingGlyph.Window, 4, divider: true);
+            maximizedRow.Controls.Add(maximizedToggle, 1, 0);
+            maximizedRow.SetColumnSpan(maximizedToggle, 2);
+            shape.Controls.Add(maximizedRow, 0, 3);
 
             backdropContent = AddCard(4, 2);
             backdropContent.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
@@ -260,6 +271,7 @@ namespace ContourBar
                 heightSlider.Value = UserSettings.DefaultHeight;
                 backdropSelector.SelectedIndex = 0;
                 standardShapeToggle.Checked = false;
+                maximizedToggle.Checked = false;
             };
             enabledToggle.CheckedChanged += (sender, args) =>
             {
@@ -281,6 +293,12 @@ namespace ContourBar
                 RefreshControls();
                 if (!updating)
                     changeStandardShape(standardShapeToggle.Checked);
+            };
+            maximizedToggle.CheckedChanged += (sender, args) =>
+            {
+                RefreshControls();
+                if (!updating)
+                    changeMaximized(maximizedToggle.Checked);
             };
             radiusSlider.ValueChanged += (sender, args) =>
             {
@@ -469,6 +487,7 @@ namespace ContourBar
             radiusValue.Text = string.Format(UiText.Get(TextId.Pixels), radiusSlider.Value);
             heightValue.Text = string.Format(UiText.Get(TextId.Pixels), heightSlider.Value);
             standardShapeToggle.Enabled = enabledToggle.Checked;
+            maximizedToggle.Enabled = enabledToggle.Checked;
             bool compactControlsEnabled = enabledToggle.Checked && !standardShapeToggle.Checked;
             RefreshGeometryColors(compactControlsEnabled);
             radiusSlider.Enabled = compactControlsEnabled;
@@ -477,7 +496,7 @@ namespace ContourBar
             backdropSelector.Enabled = enabledToggle.Checked;
             resetButton.Enabled = enabledToggle.Checked &&
                 (radiusSlider.Value != UserSettings.DefaultRadius || heightSlider.Value != UserSettings.DefaultHeight ||
-                 backdropSelector.SelectedIndex > 0 || standardShapeToggle.Checked);
+                 backdropSelector.SelectedIndex > 0 || standardShapeToggle.Checked || maximizedToggle.Checked);
         }
 
         private void RefreshGeometryColors(bool enabled)
@@ -499,7 +518,7 @@ namespace ContourBar
                 frame.BackColor = theme.Canvas;
             foreach (TableLayoutPanel surface in surfaces)
                 surface.BackColor = theme.Surface;
-            enabledToggle.Theme = startupToggle.Theme = standardShapeToggle.Theme = theme;
+            enabledToggle.Theme = startupToggle.Theme = standardShapeToggle.Theme = maximizedToggle.Theme = theme;
             radiusSlider.Theme = heightSlider.Theme = theme;
             backdropSelector.Theme = languageSelector.Theme = theme;
             backdropSelector.BackColor = languageSelector.BackColor = theme.Popup;
@@ -526,6 +545,7 @@ namespace ContourBar
                 startupToggle.AccessibleName = startupToggle.Text = UiText.Get(TextId.StartWithWindows);
                 shapeHeading.Text = UiText.Get(TextId.Shape);
                 standardShapeToggle.Text = UiText.Get(TextId.StandardShape);
+                maximizedToggle.AccessibleName = maximizedToggle.Text = UiText.Get(TextId.NormalWhenMaximized);
                 radiusSlider.AccessibleName = radiusLabel.Text = UiText.Get(TextId.Radius);
                 heightSlider.AccessibleName = heightLabel.Text = UiText.Get(TextId.Height);
                 backdropSelector.AccessibleName = backdropLabel.Text = UiText.Get(TextId.Backdrop);

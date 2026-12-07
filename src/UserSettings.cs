@@ -36,6 +36,7 @@ namespace ContourBar
         private static readonly string HeightPath = Path.Combine(DirectoryPath, "height.txt");
         private static readonly string BackdropPath = Path.Combine(DirectoryPath, "backdrop.txt");
         private static readonly string ShapePath = Path.Combine(DirectoryPath, "standard-shape.txt");
+        private static readonly string MaximizedPath = Path.Combine(DirectoryPath, "normal-when-maximized.txt");
         private static readonly string LanguagePath = Path.Combine(DirectoryPath, "language.txt");
 
         internal static int LoadRadius()
@@ -57,6 +58,11 @@ namespace ContourBar
         internal static bool LoadStandardShape()
         {
             return LoadNumber(ShapePath, 0, 1, 0) == 1;
+        }
+
+        internal static bool LoadNormalWhenMaximized()
+        {
+            return LoadNumber(MaximizedPath, 0, 1, 0) == 1;
         }
 
         internal static UiLanguage LoadLanguage()
@@ -157,6 +163,11 @@ namespace ContourBar
         internal static bool SaveStandardShape(bool standard)
         {
             return SaveNumber(ShapePath, standard ? 1 : 0);
+        }
+
+        internal static bool SaveNormalWhenMaximized(bool enabled)
+        {
+            return SaveNumber(MaximizedPath, enabled ? 1 : 0);
         }
 
         internal static void SaveLanguage(UiLanguage language)

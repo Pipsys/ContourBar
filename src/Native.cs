@@ -15,6 +15,7 @@ namespace ContourBar
         internal const uint SystemForeground = 0x0003;
         internal const uint ObjectShow = 0x8002;
         internal const uint ObjectHide = 0x8003;
+        internal const uint ObjectLocationChange = 0x800B;
         internal const uint WinEventSkipOwnProcess = 2;
         internal const uint RootWindow = 2;
 
@@ -71,7 +72,13 @@ namespace ContourBar
         internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
         [DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
+        internal static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern bool IsZoomed(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr window);
 
         [DllImport("user32.dll")]
         internal static extern bool GetCursorPos(out Point point);
@@ -113,6 +120,11 @@ namespace ContourBar
         {
             var data = new AppBarData { Size = Marshal.SizeOf(typeof(AppBarData)) };
             return (SHAppBarMessage(AppBarGetState, ref data).ToUInt64() & AppBarAutoHide) != 0;
+        }
+
+        internal static bool IsMaximizedWindow(IntPtr window)
+        {
+            return IsZoomed(window) && !IsIconic(window);
         }
 
         internal static uint ForegroundProcessId()

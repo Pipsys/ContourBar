@@ -9,7 +9,7 @@ namespace ContourBar
     internal enum TextId
     {
         None, Language, WindowsDefault, SettingsTitle, GitHubTip, GitHubUnavailable, EnableAppearance, StartWithWindows, StartupFailed,
-        Appearance, Shape, StandardShape, Radius, Height, Pixels, Backdrop, SystemBackdrop,
+        Appearance, Shape, StandardShape, NormalWhenMaximized, Radius, Height, Pixels, Backdrop, SystemBackdrop,
         Opaque, Clear, Translucent, Blur, Acrylic,
         Close, Reset, Welcome, WelcomeDescription, ShapeDescription, BackdropDescription, Continue, Exit, SettingsMenu,
         HelperExited, HelperTimeout, HelperAccess, HelperFiles, HelperLaunch, ExternalHelper, UnsupportedArchitecture,
@@ -37,6 +37,7 @@ namespace ContourBar
             { TextId.Appearance, new Translation("Оформление панели задач", "Taskbar styling") },
             { TextId.Shape, new Translation("Форма панели", "Taskbar shape") },
             { TextId.StandardShape, new Translation("Стандартная форма панели", "Standard taskbar shape") },
+            { TextId.NormalWhenMaximized, new Translation("Обычная панель при развёрнутом окне", "Use the normal taskbar for maximized windows") },
             { TextId.Radius, new Translation("Радиус скругления", "Corner radius") },
             { TextId.Height, new Translation("Высота панели", "Taskbar height") },
             { TextId.Pixels, new Translation("{0} пкс", "{0} px") },

@@ -14,13 +14,15 @@ namespace ContourBar
         internal readonly int Height;
         internal readonly TaskbarBackdrop Backdrop;
         internal readonly bool StandardShape;
+        internal readonly bool NormalWhenMaximized;
 
-        internal TaskbarAppearance(int cornerRadius, int height, TaskbarBackdrop backdrop, bool standardShape)
+        internal TaskbarAppearance(int cornerRadius, int height, TaskbarBackdrop backdrop, bool standardShape, bool normalWhenMaximized)
         {
             CornerRadius = cornerRadius;
             Height = height;
             Backdrop = backdrop;
             StandardShape = standardShape;
+            NormalWhenMaximized = normalWhenMaximized;
         }
     }
 
@@ -34,6 +36,7 @@ namespace ContourBar
         private readonly TaskbarBackdropEffect backdrop;
         private uint foregroundProcessId;
         private bool foregroundIsFlyout;
+        private bool maximizedOverride;
         private Point previousPointer;
 
         internal TaskbarController(Action<string> log, Action<TextId> backdropStatus)
@@ -60,16 +63,28 @@ namespace ContourBar
         {
             bool needsLayoutOrEffect = !appearance.StandardShape || appearance.Backdrop != TaskbarBackdrop.System;
             bool autoHide = active && needsLayoutOrEffect && Native.AutoHideEnabled();
-            if (!active || autoHide || appearance.StandardShape)
+            bool watchMaximized = active && !autoHide && needsLayoutOrEffect && appearance.NormalWhenMaximized;
+            bool shellFlyout = active && !autoHide && (!appearance.StandardShape || watchMaximized) && IsShellFlyout();
+            if (!watchMaximized)
+                maximizedOverride = false;
+            else if (!shellFlyout)
             {
-                backdrop.Update(active && !autoHide ? appearance.Backdrop : TaskbarBackdrop.System);
-                string reason = !active ? "paused" : autoHide ? "system auto-hide" : "standard shape";
+                IntPtr foreground = Native.GetForegroundWindow();
+                if (foreground != IntPtr.Zero)
+                    maximizedOverride = Native.IsMaximizedWindow(foreground);
+            }
+
+            if (!active || autoHide || maximizedOverride || appearance.StandardShape)
+            {
+                backdrop.Update(active && !autoHide && !maximizedOverride ? appearance.Backdrop : TaskbarBackdrop.System,
+                    keepRunner: maximizedOverride);
+                string reason = !active ? "paused" : autoHide ? "system auto-hide" :
+                    maximizedOverride ? "maximized window" : "standard shape";
                 foreach (TaskbarRegion region in taskbars.Values)
                     region.Restore(reason);
                 return;
             }
 
-            bool shellFlyout = IsShellFlyout();
             Point pointer;
             bool pointerMoved = Native.GetCursorPos(out pointer) && pointer != previousPointer;
             if (pointerMoved)

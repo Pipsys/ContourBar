@@ -4,6 +4,7 @@ ContourBar is an open-source Windows 11 taskbar customizer written in C# with Wi
 
 - Fit the taskbar around its visible buttons or keep the standard full-width layout.
 - Adjust corner radius and visible height independently of the background.
+- Temporarily use the full-width taskbar and Windows background while the active window is maximized.
 - Choose a normal Windows background, opaque black, full transparency, a translucent tint, blur, or acrylic. Effects apply to the background layer while the icons stay at full opacity.
 - Open settings from the notification area. The interface follows the Windows light or dark app theme.
 - Start ContourBar in the notification area when you sign in to Windows. This is on by default and can be turned off in settings.

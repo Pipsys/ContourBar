@@ -131,6 +131,7 @@ namespace ContourBar
         private readonly Thread worker;
         private readonly Native.WinEventCallback windowChanged;
         private readonly IntPtr foregroundHook, visibilityHook;
+        private IntPtr locationHook;
         private readonly Stopwatch shellSignalAge = Stopwatch.StartNew();
         private readonly Action<string> log;
         private volatile bool enabled = true;
@@ -138,12 +139,15 @@ namespace ContourBar
         private volatile int height = UserSettings.LoadHeight();
         private volatile TaskbarBackdrop backdrop = UserSettings.LoadBackdrop();
         private volatile bool standardShape = UserSettings.LoadStandardShape();
+        private volatile bool normalWhenMaximized = UserSettings.LoadNormalWhenMaximized();
         private volatile TextId backdropStatus;
         private TextId displayedBackdropStatus;
         private bool radiusChanged;
         private bool heightChanged;
         private bool backdropChanged;
         private bool shapeChanged;
+        private bool maximizedSettingChanged;
+        private bool lastWindowWasMaximized;
         private bool startWithWindows;
         private bool showingWelcome;
         private SettingsForm settings;
@@ -181,6 +185,7 @@ namespace ContourBar
                 windowChanged, 0, 0, Native.WinEventSkipOwnProcess);
             visibilityHook = Native.SetWinEventHook(Native.ObjectShow, Native.ObjectHide, IntPtr.Zero,
                 windowChanged, 0, 0, Native.WinEventSkipOwnProcess);
+            UpdateLocationHook();
 
             requestTimer = new System.Windows.Forms.Timer { Interval = 250 };
             requestTimer.Tick += (sender, args) =>
@@ -220,8 +225,8 @@ namespace ContourBar
         {
             if (settings == null)
             {
-                settings = new SettingsForm(radius, height, backdrop, enabled, standardShape, startWithWindows,
-                    SetRadius, SetHeight, SetBackdrop, SetEnabled, SetStandardShape, SetStartWithWindows);
+                settings = new SettingsForm(radius, height, backdrop, enabled, standardShape, startWithWindows, normalWhenMaximized,
+                    SetRadius, SetHeight, SetBackdrop, SetEnabled, SetStandardShape, SetStartWithWindows, SetNormalWhenMaximized);
                 settings.FormClosed += (sender, args) =>
                 {
                     SaveSettings();
@@ -302,6 +307,31 @@ namespace ContourBar
             AppearanceChanged();
         }
 
+        private void SetNormalWhenMaximized(bool value)
+        {
+            if (normalWhenMaximized == value)
+                return;
+            normalWhenMaximized = value;
+            maximizedSettingChanged = true;
+            UpdateLocationHook();
+            AppearanceChanged();
+        }
+
+        private void UpdateLocationHook()
+        {
+            if (normalWhenMaximized && locationHook == IntPtr.Zero)
+            {
+                lastWindowWasMaximized = Native.IsMaximizedWindow(Native.GetForegroundWindow());
+                locationHook = Native.SetWinEventHook(Native.ObjectLocationChange, Native.ObjectLocationChange,
+                    IntPtr.Zero, windowChanged, 0, 0, Native.WinEventSkipOwnProcess);
+            }
+            else if (!normalWhenMaximized && locationHook != IntPtr.Zero)
+            {
+                Native.UnhookWinEvent(locationHook);
+                locationHook = IntPtr.Zero;
+            }
+        }
+
         private void SetEnabled(bool value)
         {
             if (enabled == value)
@@ -324,6 +354,8 @@ namespace ContourBar
                 backdropChanged = !UserSettings.SaveBackdrop(backdrop);
             if (shapeChanged)
                 shapeChanged = !UserSettings.SaveStandardShape(standardShape);
+            if (maximizedSettingChanged)
+                maximizedSettingChanged = !UserSettings.SaveNormalWhenMaximized(normalWhenMaximized);
             if (radiusChanged)
                 log("Could not save the corner radius.");
             if (heightChanged)
@@ -332,6 +364,8 @@ namespace ContourBar
                 log("Could not save the taskbar backdrop.");
             if (shapeChanged)
                 log("Could not save the taskbar shape.");
+            if (maximizedSettingChanged)
+                log("Could not save the maximized window setting.");
         }
 
         private void WatchTaskbars(Action<string> log)
@@ -350,7 +384,7 @@ namespace ContourBar
                     while (!stop.WaitOne(0))
                     {
                         bool active = enabled;
-                        var appearance = new TaskbarAppearance(radius, height, backdrop, standardShape);
+                        var appearance = new TaskbarAppearance(radius, height, backdrop, standardShape, normalWhenMaximized);
                         bool inBurst = burst.ElapsedMilliseconds < EventBurstMs;
                         controller.Refresh(active, appearance, inBurst);
                         bool fast = !appearance.StandardShape && (inBurst || controller.NeedsFollowUp);
@@ -371,8 +405,19 @@ namespace ContourBar
 
         private void OnWindowChanged(IntPtr hook, uint eventId, IntPtr window, int objectId, int childId, uint threadId, uint time)
         {
-            if (!enabled || standardShape || window == IntPtr.Zero)
+            if (!enabled || window == IntPtr.Zero || (standardShape && (!normalWhenMaximized || backdrop == TaskbarBackdrop.System)))
                 return;
+            if (eventId == Native.ObjectLocationChange)
+            {
+                if (objectId != 0 || childId != 0 || window != Native.GetForegroundWindow())
+                    return;
+                bool maximized = Native.IsMaximizedWindow(window);
+                if (lastWindowWasMaximized == maximized)
+                    return;
+                lastWindowWasMaximized = maximized;
+            }
+            else if (eventId == Native.SystemForeground && normalWhenMaximized)
+                lastWindowWasMaximized = Native.IsMaximizedWindow(window);
             if (eventId != Native.SystemForeground &&
                 (objectId != 0 || childId != 0 || Native.GetAncestor(window, Native.RootWindow) != window))
                 return;
@@ -398,6 +443,8 @@ namespace ContourBar
                     Native.UnhookWinEvent(foregroundHook);
                 if (visibilityHook != IntPtr.Zero)
                     Native.UnhookWinEvent(visibilityHook);
+                if (locationHook != IntPtr.Zero)
+                    Native.UnhookWinEvent(locationHook);
                 requestTimer.Dispose();
                 if (settings != null)
                     settings.Close();
